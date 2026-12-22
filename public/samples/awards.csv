@@ -1,4 +1,8 @@
-installment_id,award_id,award_name,total_award_amount,term,expected_amount,expected_date
-I1,A1,Access Grant,3000,Fall 2026,1500,2026-09-10
-I2,A1,Access Grant,3000,Spring 2027,1500,2027-01-15
-I3,A2,Access Grant Plus,4800,Fall 2026,4800,2026-09-10
+installment_id,award_id,award_name,total_award_amount,term,expected_amount,expected_date,aid_type,fee_percent
+I1,A1,Access Grant,3000,Fall 2026,1500,2026-09-10,grant,
+I2,A1,Access Grant,3000,Spring 2027,1500,2027-01-15,grant,
+I3,A2,Access Grant Plus,4800,Fall 2026,4800,2026-09-10,grant,
+I4,A3,Direct Loan,5500,Fall 2026,2750,2026-09-10,loan,1.057
+I5,A3,Direct Loan,5500,Spring 2027,2750,2027-01-15,loan,1.057
+I6,A4,Federal Work-Study,2500,Fall 2026,1250,2026-09-10,work-study,
+I7,A4,Federal Work-Study,2500,Spring 2027,1250,2027-01-15,work-study,

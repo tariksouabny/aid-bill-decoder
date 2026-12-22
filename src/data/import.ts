@@ -44,6 +44,6 @@ export function importCsv(awardCsv:string,entryCsv:string) {
     entries.push({id:r.transaction_id,term:required(r.term,'term'),date:date(r.posting_date),description:required(r.description,'description'),type:r.type,amount,awardId:r.award_id})
   },errors,'Statement')
   const data:Dataset={awards:[...awards.values()],entries,choices:{}}
-  try {sum([...entries.map(e=>e.amount),...data.awards.flatMap(a=>a.installments.map(i=>i.amount))])}catch{errors.push('Combined dataset exceeds the safe cent range.')}
+  try {sum([...entries.map(e=>e.amount),...data.awards.map(a=>a.total),...data.awards.flatMap(a=>a.installments.map(i=>i.amount))])}catch{errors.push('Combined dataset exceeds the safe cent range.')}
   return {data,errors}
 }

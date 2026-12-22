@@ -1,14 +1,14 @@
-# Aid Bill Decoder
+# AidTrace
 
-[Open the live dashboard](https://tariksouabny.github.io/aid-bill-decoder/)
+[Open the live demo](https://tariksouabny.github.io/aid-bill-decoder/)
 
-A browser-only workspace for comparing a college financial aid award schedule with a student bill. An annual grant is not necessarily a semester credit, and a bill can already reflect a credit even when its award is unknown. The dashboard separates what has actually posted from what might still post.
+AidTrace compares a college award letter with statement activity so you can see what the bill says, what aid is still expected, and what to ask next. It is a browser-only tool: no account, backend, chatbot, or PDF parsing.
 
-## Try the synthetic case
+## Start with the full award letter
 
-Open the partial disbursement scenario for Fall 2026, as of September 15. Tuition is $8,400. Two credits totaling $6,000 leave a **recorded balance of $2,400**, even before matching. Choose **Review match**, compare the two award names, then confirm the $1,200 credit against Access Grant. Its $3,000 annual award includes only $1,500 for fall. That leaves $300 expected and a **conditional balance of $2,100** if it posts.
+The synthetic Fall 2026 example is dated September 15. It shows $11,400 in tuition and $8,720.94 in posted credits, leaving **$2,679.06 owed**. A $1,200 Access Grant credit is not matched yet. Review the suggested match to see that the fall grant allocation is $1,500, not the $3,000 annual amount. If confirmed, $300 remains expected and the estimated bill balance becomes **$2,379.06**.
 
-Select a balance or award to inspect its source records. Edit the credit, reverse a decision, draft an inquiry, or switch among partial, fully posted, reversed, ambiguous, upcoming and split disbursements. Reset restores the selected dataset.
+The example also includes a $2,750 loan installment with a $29.06 fee, for an estimated $2,720.94 bill credit. Work-study is shown separately because it is paid as wages and is not expected on the bill. Other synthetic examples cover partial and full posting, reversals, ambiguous names, upcoming aid, and split credits.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. To check a change:
+Open the local URL printed by Vite. Run the checks before submitting a change:
 
 ```sh
 npm test
@@ -28,30 +28,33 @@ npm run lint
 npm run build
 ```
 
-Every push to `main` runs the tests and deploys the static site to [GitHub Pages](https://tariksouabny.github.io/aid-bill-decoder/). No environment variables or server functions are required. To host elsewhere, deploy the generated `dist` directory at the root of a site.
+Every push to `main` runs the tests and deploys the static site to [GitHub Pages](https://tariksouabny.github.io/aid-bill-decoder/). No environment variables or server functions are required.
 
-## Bring your own records
+## Import your records
 
-Download [awards.csv](public/samples/awards.csv) and [statement.csv](public/samples/statement.csv) as templates. **Import data → Preview import** validates both files before confirmation replaces the current records.
+Download [awards.csv](public/samples/awards.csv) and [statement.csv](public/samples/statement.csv) as templates. Choose **Import data → Preview import** to validate both files before replacing the current records. Imports run only in this browser.
 
-| File | Required header, in sample order |
-| --- | --- |
-| Awards | installment_id, award_id, award_name, total_award_amount, term, expected_amount, expected_date |
-| Statement | transaction_id, term, posting_date, description, type, amount, award_id |
+| File | Required columns | Optional columns |
+| --- | --- | --- |
+| Awards | installment_id, award_id, award_name, total_award_amount, term, expected_amount, expected_date | aid_type, fee_percent |
+| Statement | transaction_id, term, posting_date, description, type, amount, award_id | — |
 
-Use ISO dates and dollar amounts with at most two decimal places. Quote fields containing commas. Statement amounts are positive; type is `charge` or `credit`. The statement award ID and expected date may be blank. Repeat consistent award details for each distinct installment. If only the annual award is known, leave all installment fields blank rather than inventing a split.
+Award types are `grant`, `loan`, and `work-study`. Older award files without `aid_type` continue to import as grants. Loan `fee_percent` accepts up to three decimal places from 0 to 100 and applies only to loans. The estimated fee is rounded down to the cent; a loan's estimated bill credit is its installment less that fee. Work-study is excluded from expected bill credits, remaining aid, projections, and questions.
 
-## Implementation
+Use ISO dates and positive dollar amounts with at most two decimal places. Quote fields containing commas. Statement `type` is `charge` or `credit`; the statement award ID and expected date may be blank. Repeat consistent award details for each installment. If only an annual award is known, leave its installment fields blank rather than inventing a split.
 
-- [Financial engine](src/engine/): pure strict TypeScript functions for integer-cent arithmetic, matching, status, projections and inquiry text. See the [reconciliation methodology](docs/reconciliation.md).
-- [Data](src/data/): scenario factories and Papa Parse CSV validation.
-- [Dashboard](src/App.tsx) and [components](src/components/): React views, interactive balance bridge and native modal dialogs. Vite, Tailwind CSS and Lucide provide the build, styles and icons.
-- [Tests](tests/): Vitest financial invariants, sample imports and React Testing Library workflow checks.
+## How it works
+
+- [Financial model](src/engine/): safe integer-cent arithmetic, matching, fee estimates, posted status, projections, and question drafts.
+- [Data](src/data/): synthetic examples and CSV validation.
+- [Dashboard](src/App.tsx) and [components](src/components/): React views, balance chart, and native dialogs.
+- [Tests](tests/): financial invariants, imports, and user workflows.
+- See [how estimates work](docs/how-estimates-work.md) for matching rules, reversals, and projection limits.
 
 ## Privacy and limits
 
-Records and drafts live in browser memory; refreshing loses changes. There is no account, backend, automatic email, or connection to a university. Imports support CSV, not PDF or OCR. Suggestions compare words, not institutional codes or policy; users must confirm name-only matches. Uncertain allocations stay out of projections.
+Records and drafts stay in browser memory; refreshing loses changes. There is no account, backend, automatic email, or connection to a university. Imports support CSV only, not PDF or OCR. Name suggestions are not policy guidance and must be confirmed by the user. Awards under review are not included in the estimated balance.
 
-This tool is for informational purposes only. It is not an official university bill or financial aid determination.
+This tool is for informational purposes only. It is not an official university bill or financial aid determination. All included records are synthetic.
 
-ChatGPT and Claude assisted with initial brainstorming and product planning. Codex assisted with software implementation.
+ChatGPT and Claude assisted with early brainstorming and product planning. Codex and GitHub Copilot assisted with software implementation.

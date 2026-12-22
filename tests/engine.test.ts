@@ -80,10 +80,17 @@ describe('financial record invariants',()=>{
  })
  it('round trips the downloadable samples and rejects invalid rows',()=>{
   const csv=(n:string)=>readFileSync('public/samples/'+n+'.csv','utf8')
-  const a=csv('awards'),b=csv('statement');expect(importCsv(a,b)).toEqual({errors:[],data:example(scenarios[0])})
+  const a=csv('awards'),b=csv('statement');expect(importCsv(a,b)).toEqual({errors:[],data:example('Full award letter')})
   expect(importCsv(a,b).data.awards[0].aidType).toBe('grant')
-  expect(importCsv(a,b.replace('8400','8.400')).errors[0]).toMatch(/Statement row 2/)
+  expect(importCsv(a,b.replace('11400','11.400')).errors[0]).toMatch(/Statement row 2/)
   expect(importCsv(a,b.replace('B3','B2')).errors[0]).toContain('Duplicate')
+ })
+ it('defaults legacy award CSVs without aid type columns to grants',()=>{
+  const awards='installment_id,award_id,award_name,total_award_amount,term,expected_amount,expected_date\nI1,A1,Access Grant,3000,Fall 2026,1500,2026-09-10'
+  const statement='transaction_id,term,posting_date,description,type,amount,award_id\nB1,Fall 2026,2026-09-10,Access Grant,credit,1200,A1'
+  const imported=importCsv(awards,statement)
+  expect(imported.errors).toEqual([])
+  expect(imported.data.awards[0].aidType).toBe('grant')
  })
  it('imports optional loan columns and calculates the fee in whole cents',()=>{
   const awards='installment_id,award_id,award_name,total_award_amount,term,expected_amount,expected_date,aid_type,fee_percent\nI1,L,Direct Loan,5500,Fall 2026,2750,2026-09-10,loan,1.057\nI2,L,Direct Loan,5500,Spring 2027,2750,2027-01-15,loan,1.057'
