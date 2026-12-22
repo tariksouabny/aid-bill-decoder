@@ -28,7 +28,7 @@ npm run lint
 npm run build
 ```
 
-Deploy the generated static `dist` directory at the root of a site. No environment variables or server functions are required.
+Every push to `main` runs the tests and deploys the static site to [GitHub Pages](https://tariksouabny.github.io/aid-bill-decoder/). No environment variables or server functions are required. To host elsewhere, deploy the generated `dist` directory at the root of a site.
 
 ## Bring your own records
 
