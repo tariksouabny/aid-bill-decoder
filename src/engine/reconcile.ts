@@ -1,0 +1,58 @@
+import {sum,diff,usd,type Award,type Entry,type Dataset,type Choice} from './model'
+const words=(s:string)=>[...new Set(s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().split(/\s+/).filter(Boolean))]
+function match(e:Entry, awards:Award[], choice?:Choice) {
+  const tokens=words(e.description)
+  const candidates=awards.map(a=>{
+    const name=words(a.name), shared=name.filter(w=>tokens.includes(w))
+    return {award:a,shared,score:shared.length/new Set([...name,...tokens]).size}
+  }).filter(c=>c.score>=0.3).sort((a,b)=>b.score-a.score || a.award.id.localeCompare(b.award.id))
+  const id=choice && 'awardId' in choice?choice.awardId:choice?undefined:e.awardId
+  const identified=awards.find(a=>a.id===id)
+  const conflictingName=!choice && identified && candidates.some(c=>c.score===1 && c.award.id!==id)
+  if(conflictingName) return {entry:e,linked:undefined,method:'conflicting name and ID',candidates,review:true}
+  const linked=identified
+  const method=linked?(choice?.method??'exact ID'):choice?.method==='unrelated'?'unrelated':id?'invalid ID':e.type==='credit'||choice?'unresolved':'ordinary charge'
+  const review=method==='unresolved'||method==='invalid ID'
+  return {entry:e,linked,method,candidates,review}
+}
+export function reconcile(data:Dataset,term:string,date:string) {
+  const awards=data.awards.filter(a=>!a.installments.length || a.installments.some(i=>i.term===term))
+  const eligible=awards.filter(a=>a.installments.length)
+  const records=data.entries.filter(e=>e.term===term && e.date<=date).map(e=>
+    match(e,eligible,Object.hasOwn(data.choices,e.id)?data.choices[e.id]:undefined))
+  const total=(type:Entry['type'])=>sum(records.filter(r=>r.entry.type===type).map(r=>r.entry.amount))
+  const charges=total('charge'), credits=total('credit'), balance=diff(charges,credits)
+  const rows=awards.map(award=>{
+    const schedule=award.installments.filter(i=>i.term===term)
+    const expected=sum(schedule.map(i=>i.amount))
+    const linked=records.filter(r=>r.linked?.id===award.id)
+    const net=sum(linked.map(r=>r.entry.amount*(r.entry.type==='credit'?1:-1)))
+    const remaining=diff(expected,net), due=schedule.length===1?schedule[0].date:''
+    const timing=!due?'Timing unknown':due===date?'Due today':due>date?'Upcoming':'Past expected date'
+    // A name ranking can suggest a link, but cannot rule out a different award.
+    const possible=records.filter(r=>r.review && (
+      (remaining>0 && r.entry.type==='credit') || !r.candidates.length ||
+      r.method==='invalid ID' || r.entry.awardId===award.id ||
+      r.candidates.some(c=>c.award.id===award.id)))
+    const reasons:string[]=[]
+    if(schedule.length!==1 || sum(award.installments.map(i=>i.amount))!==award.total) reasons.push('Allocation is incomplete or requires installment-level review.')
+    if(possible.length) reasons.push('Resolve statement '+possible.map(r=>r.entry.id).join(', ')+' before projecting this award.')
+    if(net<0) reasons.push('Reversals exceed posted credits.')
+    if(remaining<0) reasons.push('Posted aid exceeds the allocation by '+usd(-remaining)+'.')
+    const status=reasons.length?'Needs review':remaining===0?'Posted':net>0?'Partly posted':due && due>=date?'Not yet due':'Unmatched'
+    return {award,schedule,expected,linked,net,remaining,due,timing,possible,reasons,status}
+  })
+  const resolved=rows.filter(r=>!r.reasons.length)
+  const remaining=sum(resolved.map(r=>r.remaining))
+  return {records,rows,charges,credits,balance,expected:sum(rows.map(r=>r.expected)),net:sum(rows.map(r=>r.net)),remaining,
+    future:sum(resolved.filter(r=>r.due>date).map(r=>r.remaining)),review:rows.filter(r=>r.reasons.length),
+    projected:diff(balance,remaining),pending:records.filter(r=>r.review)}
+}
+export type Result=ReturnType<typeof reconcile>
+export function inquiry(result:Result,term:string,date:string) {
+  const questions=result.rows.filter(r=>r.status!=='Posted' && !(r.due>date)).map(r=>{
+    const details=r.linked.map(({entry:e})=>e.date+' '+e.description+' ('+e.type+' '+usd(e.amount)+')').join('; ')
+    return r.award.name+': my schedule shows '+usd(r.expected)+(r.due?' expected '+r.due:' with no confirmed date')+'. '+(details?'My statement lists '+details+'. ':'')+(r.reasons.length?'Could you clarify the allocation and which entries apply?':'The net posted amount is '+usd(r.net)+', a difference of '+usd(r.remaining)+'. Could you confirm the timing and whether I need to take any action?')
+  })
+  return 'Subject: '+term+' financial aid reconciliation\n\nHello,\n\nI am reviewing my '+term+' statement as of '+date+'.\n\n'+(questions.join('\n\n')||'I have no current award discrepancies to report.')+'\n\nThank you.'
+}

@@ -1,0 +1,4 @@
+installment_id,award_id,award_name,total_award_amount,term,expected_amount,expected_date
+I1,A1,Access Grant,3000,Fall 2026,1500,2026-09-10
+I2,A1,Access Grant,3000,Spring 2027,1500,2027-01-15
+I3,A2,Access Grant Plus,4800,Fall 2026,4800,2026-09-10

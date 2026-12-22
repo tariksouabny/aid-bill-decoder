@@ -1,0 +1,4 @@
+transaction_id,term,posting_date,description,type,amount,award_id
+B1,Fall 2026,2026-09-01,Tuition,charge,8400,
+B2,Fall 2026,2026-09-10,Access Grant Plus Disbursement,credit,4800,A2
+B3,Fall 2026,2026-09-10,Access Grant,credit,1200,

@@ -1,0 +1,29 @@
+export interface Installment { id:string; term:string; amount:number; date:string }
+export interface Award { id:string; name:string; total:number; installments:Installment[] }
+export interface Entry { id:string; term:string; date:string; description:string; type:'charge'|'credit'; amount:number; awardId:string }
+export type Choice = {method:'manual'|'suggestion'; awardId:string} | {method:'unrelated'|'unresolved'}
+export interface Dataset {awards:Award[]; entries:Entry[]; choices:Record<string,Choice>}
+export function safe(value:number) {
+  if(!Number.isSafeInteger(value)) throw new Error('Amount exceeds the supported whole-cent range.')
+  return value
+}
+export function parseMoney(input:string) {
+  const match=/^\$?(\d+|\d{1,3}(?:,\d{3})+)(?:\.(\d{1,2}))?$/.exec(input.trim())
+  if(!match) throw new Error('Enter a dollar amount with up to two decimal places.')
+  return safe(Number(BigInt(match[1].replaceAll(',',''))*100n+BigInt((match[2]??'').padEnd(2,'0'))))
+}
+export const sum=(values:number[])=>values.reduce((a,b)=>safe(a+safe(b)),0)
+export const diff=(a:number,b:number)=>safe(safe(a)-safe(b))
+export function usd(value:number) {
+  const digits=String(Math.abs(safe(value))).padStart(3,'0')
+  return (value<0?'-':'')+'$'+digits.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+digits.slice(-2)
+}
+export function validDate(date:string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date+'T00:00:00Z')) && new Date(date+'T00:00:00Z').toISOString().startsWith(date)
+}
+export function editEntry(data:Dataset,entry:Entry):Dataset {
+  const prior=data.entries.find(e=>e.id===entry.id)
+  const choices={...data.choices}
+  if(prior && (['term','date','description','type','awardId'] as const).some(k=>entry[k]!==prior[k])) delete choices[entry.id]
+  return {...data,choices,entries:prior?data.entries.map(e=>e.id===entry.id?entry:e):[...data.entries,entry]}
+}

@@ -1,0 +1,38 @@
+import Papa from 'papaparse'
+import {parseMoney,sum,validDate,type Award,type Dataset,type Entry} from '../engine/model'
+const awardFields='installment_id award_id award_name total_award_amount term expected_amount expected_date'.split(' ')
+const entryFields='transaction_id term posting_date description type amount award_id'.split(' ')
+function read(csv:string,fields:string[],consume:(row:Record<string,string>)=>void,errors:string[],label:string) {
+  const parsed=Papa.parse<Record<string,string>>(csv,{header:true,skipEmptyLines:'greedy',transformHeader:h=>h.trim(),transform:v=>v.trim()})
+  const missing=fields.filter(f=>!parsed.meta.fields?.includes(f))
+  if(missing.length) {errors.push(label+' missing columns: '+missing.join(', '));return}
+  parsed.errors.forEach(e=>errors.push(label+' row '+((e.row??0)+2)+': '+e.message))
+  parsed.data.forEach((r,i)=>{try {consume(r)} catch(e){errors.push(label+' row '+(i+2)+': '+(e instanceof Error?e.message:String(e)))}})
+}
+function required(s:string,key:string){if(!s) throw Error(key+' is required.');return s}
+function unique(id:string,seen:Set<string>){if(seen.has(id))throw Error('Duplicate ID: '+id);seen.add(id)}
+function date(s:string){if(!validDate(s))throw Error('Invalid ISO date: '+s);return s}
+export function importCsv(awardCsv:string,entryCsv:string) {
+  const errors:string[]=[], awards=new Map<string,Award>(),entries:Entry[]=[],ids=new Set<string>()
+  read(awardCsv,awardFields,r=>{
+    const id=required(r.award_id,'award_id'),name=required(r.award_name,'award_name'),total=parseMoney(r.total_award_amount)
+    const a=awards.get(id)??{id,name,total,installments:[]}
+    if(a.name!==name||a.total!==total)throw Error('Conflicting award definition for '+id)
+    if(r.installment_id||r.term||r.expected_amount||r.expected_date){
+      unique(required(r.installment_id,'installment_id'),ids)
+      a.installments.push({id:r.installment_id,term:required(r.term,'term'),amount:parseMoney(r.expected_amount),date:r.expected_date && date(r.expected_date)})
+    }
+    awards.set(id,a)
+  },errors,'Awards')
+  ids.clear()
+  read(entryCsv,entryFields,r=>{
+    unique(required(r.transaction_id,'transaction_id'),ids)
+    if(r.type!=='charge' && r.type!=='credit')throw Error('Type must be charge or credit.')
+    const amount=parseMoney(r.amount)
+    if(!amount)throw Error('Amount must be positive.')
+    entries.push({id:r.transaction_id,term:required(r.term,'term'),date:date(r.posting_date),description:required(r.description,'description'),type:r.type,amount,awardId:r.award_id})
+  },errors,'Statement')
+  const data:Dataset={awards:[...awards.values()],entries,choices:{}}
+  try {sum([...entries.map(e=>e.amount),...data.awards.flatMap(a=>a.installments.map(i=>i.amount))])}catch{errors.push('Combined dataset exceeds the safe cent range.')}
+  return {data,errors}
+}
