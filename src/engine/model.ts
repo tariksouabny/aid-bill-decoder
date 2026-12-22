@@ -1,5 +1,6 @@
 export interface Installment { id:string; term:string; amount:number; date:string }
-export interface Award { id:string; name:string; total:number; installments:Installment[] }
+export type AidType='grant'|'loan'|'work-study'
+export interface Award { id:string; name:string; total:number; aidType:AidType; feePercent?:number; installments:Installment[] }
 export interface Entry { id:string; term:string; date:string; description:string; type:'charge'|'credit'; amount:number; awardId:string }
 export type Choice = {method:'manual'|'suggestion'; awardId:string} | {method:'unrelated'|'unresolved'}
 export interface Dataset {awards:Award[]; entries:Entry[]; choices:Record<string,Choice>}
@@ -14,6 +15,11 @@ export function parseMoney(input:string) {
 }
 export const sum=(values:number[])=>values.reduce((a,b)=>safe(a+safe(b)),0)
 export const diff=(a:number,b:number)=>safe(safe(a)-safe(b))
+export function loanFee(amount:number,feePercent=0) {
+  safe(amount)
+  if(!Number.isFinite(feePercent)||feePercent<0||feePercent>100) throw new Error('Loan fee percent must be between 0 and 100.')
+  return safe(Number(BigInt(amount)*BigInt(Math.round(feePercent*1000))/100000n))
+}
 export function usd(value:number) {
   const digits=String(Math.abs(safe(value))).padStart(3,'0')
   return (value<0?'-':'')+'$'+digits.slice(0,-2).replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+digits.slice(-2)

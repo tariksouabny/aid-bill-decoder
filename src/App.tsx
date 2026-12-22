@@ -5,10 +5,12 @@ import {reconcile,type Result} from './engine/reconcile'
 import {usd,validDate,type Dataset} from './engine/model'
 import {Dialog,EntryForm,ImportForm,InquiryForm,MatchForm} from './components/Dialogs'
 import {Bridge} from './components/Bridge'
-const defaultTerm='Fall 2026',defaultDate='2026-09-15'
+const defaultTerm='Fall 2026',defaultDate='2026-09-15',defaultScenario='Full award letter'
 const getTerms=(data:Dataset)=>[...new Set([...data.awards.flatMap(a=>a.installments.map(i=>i.term)),...data.entries.map(e=>e.term)])]
 function AwardDetails({row,open}:{row:Result['rows'][number];open:(key:string)=>void}){
  return <div className="detail"><h3>{row.award.name} · {row.award.id}</h3><p>Total award: <b>{usd(row.award.total)}</b></p>
+ {row.award.aidType==='loan'&&<p>Estimated bill credit: {usd(row.grossExpected)} gross − {usd(row.fee)} fee = <b>{usd(row.expected)} net</b>.</p>}
+ {row.award.aidType==='work-study'&&<p>Paid as wages for hours worked. Not expected on your bill.</p>}
  {row.award.installments.map(i=><p key={i.id}>{i.id} · {i.term}: {usd(i.amount)} · {i.date||'Undated'}</p>)}<hr/>
  {row.linked.map(r=><button className="source" key={r.entry.id} onClick={()=>open('entry:'+r.entry.id)}>{r.entry.id} · {r.entry.description} · {r.entry.type==='charge'?'reversal':'credit'} {usd(r.entry.amount)} · {r.method} ↗</button>)}
  <p>Term allocation {usd(row.expected)} − net posted {usd(row.net)} = <b>{usd(row.remaining)}</b></p><p>{row.status} · {row.timing}</p>{row.reasons.map(s=><p key={s}>{s}</p>)}{row.possible.map(r=><button key={r.entry.id} onClick={()=>open('match:'+r.entry.id)}>Review {r.entry.id} · {r.entry.description}</button>)}</div>
@@ -22,7 +24,7 @@ function Ledger({data,term,r,open}:{data:Dataset;term:string;r:Result;open:(s:st
  })}</tbody></table></div>{!entries.length&&<p className="empty">No transactions match this view.</p>}</section>
 }
 export default function App(){
- const [scenario,setScenario]=useState<string>(scenarios[0]),[data,setData]=useState(()=>example(scenarios[0])),[original,setOriginal]=useState<Dataset>(),[term,setTerm]=useState(defaultTerm),[date,setDate]=useState(defaultDate)
+ const [scenario,setScenario]=useState<string>(defaultScenario),[data,setData]=useState(()=>example(defaultScenario)),[original,setOriginal]=useState<Dataset>(),[term,setTerm]=useState(defaultTerm),[date,setDate]=useState(defaultDate)
  const [modal,open]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState<string|null>(null)
  const r=reconcile(data,term,date),terms=getTerms(data)
  function load(name:string,source?:Dataset){
@@ -44,7 +46,7 @@ export default function App(){
  </section><Bridge r={r} open={open}/></div>
  <div className="metrics">{tiles.map(([name,value,key])=><button className={key==='projected'?'conditional':undefined} key={key} onClick={()=>open(key)}><span>{name}<CircleHelp/></span><strong>{r.review.length && key==='remaining' && value===0?'In review':usd(value)}</strong><small>{key==='remaining'?'Resolved awards only':key==='projected'?(r.review.length?'Excludes awards under review':'If remaining aid posts'):key==='net'?'Linked credits less reversals':term+' allocations'}</small></button>)}</div>
 
- <section className="panel section" id="awards"><div className="section-head"><div><h2>Award reconciliation</h2></div><button onClick={()=>open('inquiry')}><FileText/>Draft inquiry</button></div><div className="scroll"><table><thead><tr>{['Award','Expected','Net posted','Difference','Expected date','Status',''].map(s=><th key={s}>{s}</th>)}</tr></thead><tbody>{r.rows.map(a=><tr key={a.award.id}><td><b>{a.award.name}</b><small>{a.award.id}</small></td><td>{usd(a.expected)}</td><td>{usd(a.net)}</td><td>{usd(a.remaining)}</td><td>{a.due||'Unknown'}</td><td><span className={'badge '+(a.reasons.length?'warn':'')}>{a.status==='Posted'&&<Check/>}{a.status}</span>{a.status!=='Posted'&&<small>{a.timing}</small>}</td><td><button aria-label={'Explain '+a.award.name} onClick={()=>open('award:'+a.award.id)}>Details <ArrowUpRight/></button></td></tr>)}</tbody></table></div>{!r.rows.length&&<p className="empty">No scheduled awards for this term.</p>}</section>
+ <section className="panel section" id="awards"><div className="section-head"><div><h2>Award reconciliation</h2></div><button onClick={()=>open('inquiry')}><FileText/>Draft inquiry</button></div><div className="scroll"><table><thead><tr>{['Award','Expected','Net posted','Difference','Expected date','Status',''].map(s=><th key={s}>{s}</th>)}</tr></thead><tbody>{r.rows.map(a=><tr key={a.award.id}><td><b>{a.award.name}</b><small>{a.award.id} · {a.award.aidType}</small></td><td>{usd(a.expected)}{a.award.aidType==='loan'&&<small>Estimate · gross {usd(a.grossExpected)} − fee {usd(a.fee)}</small>}</td><td>{usd(a.net)}</td><td>{usd(a.remaining)}</td><td>{a.due||'Unknown'}</td><td><span className={'badge '+(a.reasons.length?'warn':'')}>{a.status==='Posted'&&<Check/>}{a.status}</span>{a.award.aidType==='work-study'?<small>Paid as wages for hours worked. Not expected on your bill.</small>:a.status!=='Posted'&&<small>{a.timing}</small>}</td><td><button aria-label={'Explain '+a.award.name} onClick={()=>open('award:'+a.award.id)}>Details <ArrowUpRight/></button></td></tr>)}</tbody></table></div>{!r.rows.length&&<p className="empty">No scheduled awards for this term.</p>}</section>
  <Ledger data={data} term={term} r={r} open={open}/><footer className="disclaimer"><Scale/>This tool is for informational purposes only. It is not an official university bill or financial aid determination.</footer><span className="sr-only" role="status">{notice}</span></main>
  {modal&&<Dialog key={modal} close={close} title={mode==='match'?'Review statement match':mode==='award'?'Award details':mode==='import'?'Import financial records':mode==='inquiry'?'Financial aid inquiry':mode==='new'?'Add transaction':mode==='edit'?'Edit transaction':'Explain this amount'}>
  {mode==='match'&&record&&<MatchForm row={record} awards={r.rows} save={choice=>{setData({...data,choices:{...data.choices,[id]:choice}});setNotice('Matching decision updated.');close()}}/>}

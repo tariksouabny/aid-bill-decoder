@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {example,scenarios} from '../src/data/scenarios'
-import {editEntry,parseMoney,usd,validDate} from '../src/engine/model'
+import {editEntry,loanFee,parseMoney,usd,validDate} from '../src/engine/model'
 import {inquiry,reconcile} from '../src/engine/reconcile'
 import {importCsv} from '../src/data/import'
 const term='Fall 2026', day='2026-09-15'
@@ -35,6 +35,15 @@ describe('financial record invariants',()=>{
   const r=run()
   expect(r.rows.find(row=>row.award.id==='A2')?.status).toBe('Posted')
   expect(inquiry(r,term,day)).not.toContain('Access Grant Plus')
+ })
+ it('calculates the full award-letter balance and excludes work-study from bill aid',()=>{
+  const d=example('Full award letter'),r=run(d)
+  expect(r).toMatchObject({charges:1140000,credits:872094,balance:267906,expected:902094,net:752094,remaining:0,projected:267906})
+  expect(r.rows.find(row=>row.award.id==='A3')).toMatchObject({grossExpected:275000,fee:2906,expected:272094,net:272094,remaining:0,status:'Posted'})
+  expect(r.rows.find(row=>row.award.id==='A4')).toMatchObject({expected:0,remaining:0,status:'Work-study'})
+  expect(inquiry(r,term,day)).not.toContain('Federal Work-Study')
+  d.choices.B3={method:'suggestion',awardId:'A1'}
+  expect(run(d)).toMatchObject({remaining:30000,projected:237906})
  })
  it('preserves amount-only decisions and invalidates identity edits',()=>{
   const d=confirmed(),entry={...d.entries[2],amount:150000}
@@ -72,8 +81,18 @@ describe('financial record invariants',()=>{
  it('round trips the downloadable samples and rejects invalid rows',()=>{
   const csv=(n:string)=>readFileSync('public/samples/'+n+'.csv','utf8')
   const a=csv('awards'),b=csv('statement');expect(importCsv(a,b)).toEqual({errors:[],data:example(scenarios[0])})
+  expect(importCsv(a,b).data.awards[0].aidType).toBe('grant')
   expect(importCsv(a,b.replace('8400','8.400')).errors[0]).toMatch(/Statement row 2/)
   expect(importCsv(a,b.replace('B3','B2')).errors[0]).toContain('Duplicate')
+ })
+ it('imports optional loan columns and calculates the fee in whole cents',()=>{
+  const awards='installment_id,award_id,award_name,total_award_amount,term,expected_amount,expected_date,aid_type,fee_percent\nI1,L,Direct Loan,5500,Fall 2026,2750,2026-09-10,loan,1.057\nI2,L,Direct Loan,5500,Spring 2027,2750,2027-01-15,loan,1.057'
+  const statement='transaction_id,term,posting_date,description,type,amount,award_id\nB1,Fall 2026,2026-09-10,Direct Loan,credit,2720.94,L'
+  const imported=importCsv(awards,statement)
+  expect(imported.errors).toEqual([])
+  expect(imported.data.awards[0]).toMatchObject({aidType:'loan',feePercent:1.057})
+  expect(run(imported.data).rows[0]).toMatchObject({grossExpected:275000,fee:2906,expected:272094,net:272094})
+  expect(loanFee(1000,1.057)).toBe(10)
  })
  it('parses exact cents and real calendar dates',()=>{
   expect(usd(parseMoney('$1,101.2'))).toBe('$1,101.20')

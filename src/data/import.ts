@@ -1,6 +1,7 @@
 import Papa from 'papaparse'
-import {parseMoney,sum,validDate,type Award,type Dataset,type Entry} from '../engine/model'
+import {parseMoney,sum,validDate,type AidType,type Award,type Dataset,type Entry} from '../engine/model'
 const awardFields='installment_id award_id award_name total_award_amount term expected_amount expected_date'.split(' ')
+const aidTypes:AidType[]=['grant','loan','work-study']
 const entryFields='transaction_id term posting_date description type amount award_id'.split(' ')
 function read(csv:string,fields:string[],consume:(row:Record<string,string>)=>void,errors:string[],label:string) {
   const parsed=Papa.parse<Record<string,string>>(csv,{header:true,skipEmptyLines:'greedy',transformHeader:h=>h.trim(),transform:v=>v.trim()})
@@ -12,12 +13,22 @@ function read(csv:string,fields:string[],consume:(row:Record<string,string>)=>vo
 function required(s:string,key:string){if(!s) throw Error(key+' is required.');return s}
 function unique(id:string,seen:Set<string>){if(seen.has(id))throw Error('Duplicate ID: '+id);seen.add(id)}
 function date(s:string){if(!validDate(s))throw Error('Invalid ISO date: '+s);return s}
+function feePercent(s:string) {
+  if(!/^\d+(?:\.\d{1,3})?$/.test(s))throw Error('Fee percent must be between 0 and 100, with up to three decimal places.')
+  const value=Number(s)
+  if(!Number.isFinite(value)||value>100)throw Error('Fee percent must be between 0 and 100.')
+  return value
+}
 export function importCsv(awardCsv:string,entryCsv:string) {
   const errors:string[]=[], awards=new Map<string,Award>(),entries:Entry[]=[],ids=new Set<string>()
   read(awardCsv,awardFields,r=>{
     const id=required(r.award_id,'award_id'),name=required(r.award_name,'award_name'),total=parseMoney(r.total_award_amount)
-    const a=awards.get(id)??{id,name,total,installments:[]}
-    if(a.name!==name||a.total!==total)throw Error('Conflicting award definition for '+id)
+    const aidType=(r.aid_type||'grant').toLowerCase() as AidType
+    if(!aidTypes.includes(aidType))throw Error('Aid type must be grant, loan or work-study.')
+    const fee=r.fee_percent?feePercent(r.fee_percent):undefined
+    if(fee!==undefined&&aidType!=='loan')throw Error('Fee percent is only valid for loans.')
+    const a=awards.get(id)??{id,name,total,aidType,feePercent:fee,installments:[]}
+    if(a.name!==name||a.total!==total||a.aidType!==aidType||a.feePercent!==fee)throw Error('Conflicting award definition for '+id)
     if(r.installment_id||r.term||r.expected_amount||r.expected_date){
       unique(required(r.installment_id,'installment_id'),ids)
       a.installments.push({id:r.installment_id,term:required(r.term,'term'),amount:parseMoney(r.expected_amount),date:r.expected_date && date(r.expected_date)})

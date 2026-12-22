@@ -1,4 +1,4 @@
-import {sum,diff,usd,type Award,type Entry,type Dataset,type Choice} from './model'
+import {sum,diff,loanFee,usd,type Award,type Entry,type Dataset,type Choice} from './model'
 const words=(s:string)=>[...new Set(s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().split(/\s+/).filter(Boolean))]
 function match(e:Entry, awards:Award[], choice?:Choice) {
   const tokens=words(e.description)
@@ -24,24 +24,26 @@ export function reconcile(data:Dataset,term:string,date:string) {
   const charges=total('charge'), credits=total('credit'), balance=diff(charges,credits)
   const rows=awards.map(award=>{
     const schedule=award.installments.filter(i=>i.term===term)
-    const expected=sum(schedule.map(i=>i.amount))
+    const grossExpected=sum(schedule.map(i=>i.amount))
+    const fee=award.aidType==='loan'?sum(schedule.map(i=>loanFee(i.amount,award.feePercent))):0
+    const expected=award.aidType==='work-study'?0:diff(grossExpected,fee)
     const linked=records.filter(r=>r.linked?.id===award.id)
-    const net=sum(linked.map(r=>r.entry.amount*(r.entry.type==='credit'?1:-1)))
-    const remaining=diff(expected,net), due=schedule.length===1?schedule[0].date:''
+    const net=award.aidType==='work-study'?0:sum(linked.map(r=>r.entry.amount*(r.entry.type==='credit'?1:-1)))
+    const remaining=award.aidType==='work-study'?0:diff(expected,net), due=schedule.length===1?schedule[0].date:''
     const timing=!due?'Timing unknown':due===date?'Due today':due>date?'Upcoming':'Past expected date'
     // A name ranking can suggest a link, but cannot rule out a different award.
-    const possible=records.filter(r=>r.review && (r.entry.awardId===award.id ||
+    const possible=award.aidType==='work-study'?[]:records.filter(r=>r.review && (r.entry.awardId===award.id ||
       (r.entry.type==='credit' ? remaining>0 :
         !r.candidates.length || r.method==='invalid ID' ||
         r.candidates.some(c=>c.award.id===award.id))))
     const reversed=sum(linked.filter(r=>r.entry.type==='charge').map(r=>r.entry.amount))
     const reasons:string[]=[]
-    if(schedule.length!==1 || sum(award.installments.map(i=>i.amount))!==award.total) reasons.push('Allocation is incomplete or requires installment-level review.')
+    if(award.aidType!=='work-study' && (schedule.length!==1 || sum(award.installments.map(i=>i.amount))!==award.total)) reasons.push('Allocation is incomplete or requires installment-level review.')
     if(possible.length) reasons.push('Resolve statement '+possible.map(r=>r.entry.id).join(', ')+' before projecting this award.')
-    if(net<0) reasons.push('Reversals exceed posted credits.')
-    if(remaining<0) reasons.push('Posted aid exceeds the allocation by '+usd(-remaining)+'.')
-    const status=reasons.length?'Needs review':remaining===0?'Posted':net>0?'Partly posted':reversed>0?'Fully reversed':due && due>=date?'Not yet due':'Unmatched'
-    return {award,schedule,expected,linked,net,remaining,due,timing,possible,reasons,status,reversed}
+    if(award.aidType!=='work-study' && net<0) reasons.push('Reversals exceed posted credits.')
+    if(award.aidType!=='work-study' && remaining<0) reasons.push('Posted aid exceeds the allocation by '+usd(-remaining)+'.')
+    const status=award.aidType==='work-study'?'Work-study':reasons.length?'Needs review':remaining===0?'Posted':net>0?'Partly posted':reversed>0?'Fully reversed':due && due>=date?'Not yet due':'Unmatched'
+    return {award,schedule,grossExpected,fee,expected,linked,net,remaining,due,timing,possible,reasons,status,reversed}
   })
   const resolved=rows.filter(r=>!r.reasons.length)
   const remaining=sum(resolved.map(r=>r.remaining))
@@ -51,10 +53,11 @@ export function reconcile(data:Dataset,term:string,date:string) {
 }
 export type Result=ReturnType<typeof reconcile>
 export function inquiry(result:Result,term:string,date:string) {
-  const questions=result.rows.filter(r=>r.status!=='Posted' && !(r.due>date)).map(r=>{
+  const questions=result.rows.filter(r=>r.award.aidType!=='work-study' && r.status!=='Posted' && !(r.due>date)).map(r=>{
     const details=r.linked.map(({entry:e})=>e.date+' '+e.description+' ('+e.type+' '+usd(e.amount)+')').join('; ')
     const reversalQuestion=r.reversed?' Why was the linked amount of '+usd(r.reversed)+' reversed?':''
-    return r.award.name+': my schedule shows '+usd(r.expected)+(r.due?' expected '+r.due:' with no confirmed date')+'. '+(details?'My statement lists '+details+'. ':'')+reversalQuestion+' '+(r.reasons.length?'Could you clarify the allocation and which entries apply?':'The net posted amount is '+usd(r.net)+', a difference of '+usd(r.remaining)+'. Could you confirm the timing and whether I need to take any action?')
+    const scheduleText=r.award.aidType==='loan'?'my loan schedule shows '+usd(r.grossExpected)+' before a '+usd(r.fee)+' fee, for an estimated bill credit of '+usd(r.expected):'my schedule shows '+usd(r.expected)
+    return r.award.name+': '+scheduleText+(r.due?' expected '+r.due:' with no confirmed date')+'. '+(details?'My statement lists '+details+'. ':'')+reversalQuestion+' '+(r.reasons.length?'Could you clarify the allocation and which entries apply?':'The net posted amount is '+usd(r.net)+', a difference of '+usd(r.remaining)+'. Could you confirm the timing and whether I need to take any action?')
   })
   return 'Subject: '+term+' financial aid reconciliation\n\nHello,\n\nI am reviewing my '+term+' statement as of '+date+'.\n\n'+(questions.join('\n\n')||'I have no current award discrepancies to report.')+'\n\nThank you.'
 }
