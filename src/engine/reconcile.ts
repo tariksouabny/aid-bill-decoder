@@ -59,5 +59,5 @@ export function inquiry(result:Result,term:string,date:string) {
     const scheduleText=r.award.aidType==='loan'?'my loan schedule shows '+usd(r.grossExpected)+' before a '+usd(r.fee)+' fee, for an estimated bill credit of '+usd(r.expected):'my schedule shows '+usd(r.expected)
     return r.award.name+': '+scheduleText+(r.due?' expected '+r.due:' with no confirmed date')+'. '+(details?'My statement lists '+details+'. ':'')+reversalQuestion+' '+(r.reasons.length?'Could you clarify the allocation and which entries apply?':'The net posted amount is '+usd(r.net)+', a difference of '+usd(r.remaining)+'. Could you confirm the timing and whether I need to take any action?')
   })
-  return 'Subject: '+term+' financial aid reconciliation\n\nHello,\n\nI am reviewing my '+term+' statement as of '+date+'.\n\n'+(questions.join('\n\n')||'I have no current award discrepancies to report.')+'\n\nThank you.'
+  return 'Subject: question about '+term+' financial aid\n\nHello,\n\nI am reviewing my '+term+' statement as of '+date+'.\n\n'+(questions.join('\n\n')||'I have no current award questions to report.')+'\n\nThank you.'
 }
