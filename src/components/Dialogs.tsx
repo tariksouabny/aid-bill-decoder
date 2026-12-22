@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {X,Copy,RefreshCw,Upload} from 'lucide-react'
-import {editEntry,parseMoney,sum,usd,validDate,type Dataset,type Entry,type Choice} from '../engine/model'
+import {diff,editEntry,loanFee,parseMoney,sum,usd,validDate,type Dataset,type Entry,type Choice} from '../engine/model'
 import {inquiry,type Result} from '../engine/reconcile'
 import {importCsv} from '../data/import'
 
@@ -14,12 +14,13 @@ export function Dialog({title,children,close}:{title:string;children:ReactNode;c
  }} aria-labelledby="dialog-title"><header><h2 id="dialog-title">{title}</h2><button onClick={close} aria-label="Close"><X size={18}/></button></header>{children}</dialog>
 }
 export function MatchForm({row,awards,save}:{row:Result['records'][number];awards:Result['rows'];save:(c:Choice)=>void}){
- const [id,set]=useState(row.linked?.id??row.candidates[0]?.award.id??'')
+ const candidates=row.candidates.map(c=>c.award).filter(a=>a.aidType!=='work-study')
+ const [id,set]=useState(row.linked?.id??candidates[0]?.id??'')
  const e=row.entry
- const ordered=[...row.candidates.map(c=>c.award),...awards.filter(a=>a.schedule.length && !row.candidates.some(c=>c.award.id===a.award.id)).map(a=>a.award)]
+ const ordered=[...candidates,...awards.filter(a=>a.award.aidType!=='work-study'&&a.schedule.length&&!candidates.some(c=>c.id===a.award.id)).map(a=>a.award)]
  return <><div className="match-record"><small>{e.id} · {e.date} · {e.term}</small><h3>{e.description}</h3><strong>{usd(e.amount)} {e.type}</strong><small>Statement ID: {e.awardId||'None'} · {row.method}</small></div>
  <fieldset className="choices"><legend>Which award does this entry belong to?</legend>
- {ordered.map(a=><label key={a.id}><input type="radio" name="award-choice" checked={id===a.id} onChange={()=>set(a.id)}/><span><b>{a.name}</b><small>{a.installments.filter(i=>i.term===e.term).map(i=>usd(i.amount)+' expected '+(i.date||'on an unknown date')).join('; ')}</small><small>{row.candidates.find(c=>c.award.id===a.id)?.shared.join(', ')||'No suggested match'}</small></span></label>)}</fieldset>
+ {ordered.map(a=><label key={a.id}><input type="radio" name="award-choice" checked={id===a.id} onChange={()=>set(a.id)}/><span><b>{a.name}</b><small>{a.installments.filter(i=>i.term===e.term).map(i=>{const fee=a.aidType==='loan'?loanFee(i.amount,a.feePercent):0;const net=diff(i.amount,fee);return (a.aidType==='loan'?'Estimated net '+usd(net)+' (gross '+usd(i.amount)+' − fee '+usd(fee)+')':usd(i.amount)+' expected')+' '+(i.date||'on an unknown date')}).join('; ')}</small><small>{row.candidates.find(c=>c.award.id===a.id)?.shared.join(', ')||'No suggested match'}</small></span></label>)}</fieldset>
  <p className="match-note">Matching explains the credit or charge. It does not change your bill.</p><div className="actions"><button className="primary" disabled={!id} onClick={()=>save({method:row.candidates.some(c=>c.award.id===id)?'suggestion':'manual',awardId:id})}>Confirm match</button><button onClick={()=>save({method:'unrelated'})}>Mark unrelated</button>{row.method!=='unresolved'&&<button onClick={()=>save({method:'unresolved'})}>Remove assignment</button>}</div></>
 }
 export function EntryForm({entry,data,save,remove}:{entry:Entry;data:Dataset;save:(d:Dataset)=>void;remove?:()=>void}){

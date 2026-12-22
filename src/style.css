@@ -40,3 +40,35 @@ dialog{position:fixed;inset:0;margin:auto;width:min(540px,94vw);max-height:86dvh
 .breakdown>small{display:block;margin-top:8px}
 #transactions th:nth-child(4),#transactions td:nth-child(4){text-align:right}
 .scenario{font-size:11px!important}.scenario select{font-size:12px;padding:4px 8px}
+.badge{transition:color 180ms ease,background-color 180ms ease}
+.track i{transition:left 200ms ease,width 200ms ease,background-color 200ms ease}
+dialog{opacity:0;transform:translateY(8px);transition:opacity 180ms ease,transform 180ms ease,display 180ms allow-discrete,overlay 180ms allow-discrete}
+dialog[open]{opacity:1;transform:translateY(0)}
+dialog::backdrop{background:transparent;transition:background-color 180ms ease,display 180ms allow-discrete,overlay 180ms allow-discrete}
+dialog[open]::backdrop{background:#142f2890}
+@starting-style{dialog[open]{opacity:0;transform:translateY(8px)}dialog[open]::backdrop{background:transparent}}
+@media(max-width:650px){
+ .answers{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .answers>section{padding:12px}
+ .answers>section:last-child{grid-column:1/-1}
+ .answers h2{font-size:12px}
+ .answers strong{font-size:24px}
+ .answers>section:last-child p{min-height:0}
+ .breakdown{padding:14px}
+ .breakdown-math{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .breakdown-math strong{grid-column:1/-1}
+ .breakdown-totals{justify-content:space-between;gap:12px;flex-wrap:wrap}
+}
+@media(max-width:400px){
+ .top-inner,main{width:calc(100% - 24px)}
+ .intro{gap:8px}
+ .intro h1{font-size:30px;letter-spacing:-1.2px}
+ .answers>section{padding:10px}
+ .toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .toolbar button{width:100%}
+ .breakdown-math b{font-size:15px}
+ .chart button{grid-template-columns:minmax(76px,1fr) minmax(32px,1.2fr) minmax(72px,auto);gap:6px}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}

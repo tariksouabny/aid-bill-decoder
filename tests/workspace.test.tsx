@@ -21,6 +21,12 @@ it('opens the full award letter with an exact bill balance and aid-type guidance
   click('Explain Direct Loan')
   expect(screen.getByText((_,element)=>element?.textContent==='Estimated bill credit: $2,750.00 gross − $29.06 fee = $2,720.94 net.')).toBeTruthy()
 })
+it('does not offer work-study as a bill match and shows loan net in the picker',()=>{
+  render(<App/>)
+  click('Review match')
+  expect(screen.queryByRole('radio',{name:/Federal Work-Study/})).toBeNull()
+  expect(screen.getByRole('radio',{name:/Direct Loan.*Estimated net \$2,720.94/})).toBeTruthy()
+})
 it('does not offer a stale file pair for confirmation after selection changes',async()=>{
   render(<App/>)
   click('Import data')
