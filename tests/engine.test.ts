@@ -31,6 +31,11 @@ describe('financial record invariants',()=>{
   const before=run();expect(before.pending[0].candidates[0].award.id).toBe('A1');expect(before.projected).toBe(before.balance)
   expect(run(confirmed())).toMatchObject({charges:840000,credits:600000,balance:240000,expected:630000,net:600000,remaining:30000,projected:210000})
  })
+ it('does not include a fully posted award in review because of an unresolved credit',()=>{
+  const r=run()
+  expect(r.rows.find(row=>row.award.id==='A2')?.status).toBe('Posted')
+  expect(inquiry(r,term,day)).not.toContain('Access Grant Plus')
+ })
  it('preserves amount-only decisions and invalidates identity edits',()=>{
   const d=confirmed(),entry={...d.entries[2],amount:150000}
   const r=run(editEntry(d,entry));expect(r.rows[0].status).toBe('Posted');expect(r.remaining).toBe(0);expect(r.balance).toBe(210000)
@@ -43,7 +48,12 @@ describe('financial record invariants',()=>{
   for(const r of [run(d,'2026-09-12'),run(example(scenarios[5]))]){
    expect(r).toMatchObject({balance:240000,remaining:30000});expect(r.rows[0]).toMatchObject({net:120000,status:'Partly posted'})
   }
-  expect(inquiry(run(d),term,day)).toContain('charge $300.00')
+  expect(inquiry(run(d),term,day)).toContain('Why was the linked amount of $300.00 reversed?')
+ })
+ it('labels fully offset linked credits as fully reversed rather than unmatched',()=>{
+  const d=example(scenarios[1])
+  d.entries.push({...d.entries[2],id:'B4',description:'Access Grant reversal',type:'charge',amount:150000})
+  expect(run(d).rows[0]).toMatchObject({net:0,remaining:150000,status:'Fully reversed'})
  })
  it('distinguishes future, due today and past expected dates',()=>{
   const d=confirmed();d.entries.pop()
