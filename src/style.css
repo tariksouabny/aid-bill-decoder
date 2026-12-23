@@ -72,3 +72,21 @@ dialog[open]::backdrop{background:#142f2890}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+.bill-summary{overflow-x:auto}.bill-summary section{padding:12px 0;border-top:1px solid #d7dfd9}
+.bill-summary footer{padding:16px 0;font-size:12px}.bill-summary small{display:block}
+dialog:has(.bill-summary){width:min(780px,95vw)}dialog fieldset:not(.choices){margin:12px 0;border:1px solid #cdd9d2;border-radius:8px;padding:12px}
+.dialog-actions,.intro .actions{gap:8px}.intro .actions{margin:0}
+@media(max-width:650px){.intro{flex-wrap:wrap}.intro .actions{width:100%}.intro .actions button{flex:1}.bill-summary table{font-size:11px}}
+@media print{
+ @page{margin:16mm}
+ html,body,#root{height:auto!important;overflow:visible!important;background:white!important}
+ body:has(.bill-summary)>:not(#root),#root>header,#root>main,dialog>header,dialog button{display:none!important}
+ dialog:has(.bill-summary),.bill-summary{display:block!important;position:static!important;inset:auto!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;overflow:visible!important;border:0!important;margin:0!important;padding:0!important;color:black!important;background:white!important}
+ dialog::backdrop{display:none}.bill-summary table{white-space:normal;table-layout:fixed;width:100%}.bill-summary td,.bill-summary th{white-space:normal;overflow-wrap:anywhere;padding:5px;font-size:9pt}.bill-summary tr,.bill-summary p{break-inside:avoid}.bill-summary thead{display:table-header-group}.bill-summary h3{break-after:avoid}
+}
+@media(max-width:650px){
+ .answers strong{line-height:1.16;overflow-wrap:anywhere}
+ .answers section:nth-child(2) strong{font-size:clamp(17px,5.2vw,23px)}
+ .choices small,.detail p,.bill-summary p{overflow-wrap:anywhere}
+}

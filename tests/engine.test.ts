@@ -13,7 +13,7 @@ describe('financial record invariants',()=>{
   d.entries.pop()
   d.entries.push({...d.entries[1],id:'B3',awardId:'',description:'Plus',amount:150000})
   const r=run(d)
-  expect(r.projected).toBe(r.balance)
+  expect(r.projection.status).toBe('pending-review')
   d.choices.B3={method:'unrelated'}
   expect(run(d).remaining).toBe(150000)
  })
@@ -21,15 +21,15 @@ describe('financial record invariants',()=>{
   const d=example(scenarios[1]);d.entries[2].awardId='A2'
   const r=run(d)
   expect(r.pending.map(p=>p.entry.id)).toContain('B3')
-  expect(r.projected).toBe(r.balance)
+  expect(r.projection.status).toBe('pending-review')
  })
  it('handles transaction identifiers that coincide with object properties',()=>{
   const d=example(scenarios[1]);d.entries[2].id='constructor'
   expect(run(d).rows[0].status).toBe('Posted')
  })
  it('keeps the actual balance independent of ambiguous and confirmed assignments',()=>{
-  const before=run();expect(before.pending[0].candidates[0].award.id).toBe('A1');expect(before.projected).toBe(before.balance)
-  expect(run(confirmed())).toMatchObject({charges:840000,credits:600000,balance:240000,expected:630000,net:600000,remaining:30000,projected:210000})
+  const before=run();expect(before.pending[0].candidates[0].award.id).toBe('A1');expect(before.projection.status).toBe('pending-review')
+  expect(run(confirmed())).toMatchObject({charges:840000,credits:600000,balance:240000,expected:630000,net:600000,remaining:30000,projection:{status:'available',amount:210000}})
  })
  it('does not include a fully posted award in review because of an unresolved credit',()=>{
   const r=run()
@@ -38,18 +38,18 @@ describe('financial record invariants',()=>{
  })
  it('includes possible unmatched credits in plain-language questions without extra spaces',()=>{
   const message=inquiry(run(),term,day)
-  expect(message).toContain('unmatched credit: "Access Grant" on 2026-09-10 for $1,200.00')
+  expect(message).toContain('unmatched credit: "Access Grant" on Sep 10, 2026 for $1,200.00')
   expect(message).not.toContain('clarify the allocation')
   expect(message).not.toContain('  ')
  })
  it('calculates the full award-letter balance and excludes work-study from bill aid',()=>{
   const d=example('Full award letter'),r=run(d)
-  expect(r).toMatchObject({charges:1140000,credits:872094,balance:267906,expected:902094,net:752094,remaining:0,projected:267906})
+  expect(r).toMatchObject({charges:1140000,credits:872094,balance:267906,expected:902094,net:752094,remaining:0,projection:{status:'pending-review'}})
   expect(r.rows.find(row=>row.award.id==='A3')).toMatchObject({grossExpected:275000,fee:2906,expected:272094,net:272094,remaining:0,status:'Posted'})
   expect(r.rows.find(row=>row.award.id==='A4')).toMatchObject({expected:0,remaining:0,status:'Work-study'})
   expect(inquiry(r,term,day)).not.toContain('Federal Work-Study')
   d.choices.B3={method:'suggestion',awardId:'A1'}
-  expect(run(d)).toMatchObject({remaining:30000,projected:237906})
+  expect(run(d)).toMatchObject({remaining:30000,projection:{status:'available',amount:237906}})
  })
  it('preserves amount-only decisions and invalidates identity edits',()=>{
   const d=confirmed(),entry={...d.entries[2],amount:150000}

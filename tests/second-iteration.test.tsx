@@ -1,0 +1,72 @@
+import {afterEach,beforeAll,expect,it} from 'vitest'
+import {cleanup,fireEvent,render,screen,within} from '@testing-library/react'
+import App from '../src/App'
+import {example} from '../src/data/scenarios'
+import {reconcile,inquiry} from '../src/engine/reconcile'
+import {explain,nextAction} from '../src/engine/guidance'
+import {manualDataset,newForm,resumeForm} from '../src/components/ManualEntry'
+import {importCsv} from '../src/data/import'
+import {type Dataset} from '../src/engine/model'
+const term='Fall 2026',day='2026-09-15'
+const run=(d:Dataset)=>reconcile(d,term,day)
+const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}))
+beforeAll(()=>{HTMLDialogElement.prototype.showModal=function(){this.open=true};HTMLDialogElement.prototype.close=function(){this.open=false}})
+afterEach(cleanup)
+it('keeps an excess separate from another award’s shortfall and withholds the whole forecast',()=>{
+ const d=example('Ambiguous award');const initial=run(d)
+ d.choices.B3={awardId:'A2',method:'manual'}
+ const r=run(d)
+ expect(r.balance).toBe(initial.balance)
+ expect(r).toMatchObject({outstanding:150000,excess:120000,projection:{status:'pending-review'}})
+ expect(nextAction(r).heading).toContain('$1,200.00')
+ expect(explain(r,term).map(x=>x.body).join(' ')).toContain('$1,500.00 outstanding')
+})
+it('tracks excessive reversals, replacement credits and the as-of boundary',()=>{
+ const d=example('Reversed disbursement'), reversal=d.entries.find(e=>e.id==='B4')!
+ d.entries.push({...reversal,id:'second',amount:140000})
+ expect(run(d)).toMatchObject({grossCredits:630000,reversed:170000,projection:{status:'pending-review'}})
+ expect(run(d).rows[0].net).toBe(-20000)
+ d.entries.push({...reversal,id:'replacement',amount:170000,date:'2026-09-16',type:'credit'})
+ expect(run(d).rows[0].net).toBe(-20000)
+ expect(reconcile(d,term,'2026-09-16').rows[0].status).toBe('Posted')
+})
+it('generates comparable manual and CSV balances and separates a family payment',()=>{
+ const f=newForm(term,day)
+ Object.assign(f.charges[0],{amount:'1000',date:day})
+ Object.assign(f.awards[0],{name:'Loan',id:'L',type:'loan',annual:'500',allocation:'500',fee:'5'})
+ f.credits.push({...f.charges[0],id:'P',description:'Family payment',kind:'Family payment',amount:'100'})
+ const manual=manualDataset(f),r=run(manual)
+ expect(r).toMatchObject({payments:10000,net:0,pending:[],projection:{status:'available',amount:40500}})
+ const imported=importCsv('installment_id,award_id,award_name,total_award_amount,term,expected_amount,expected_date,aid_type,fee_percent\nI,L,Loan,500,Fall 2026,500,,loan,1','transaction_id,term,posting_date,description,type,amount,award_id\nT,Fall 2026,2026-09-15,Tuition,charge,1000,\nP,Fall 2026,2026-09-15,Family payment,credit,100,')
+ expect(imported.errors).toEqual([]);imported.data.choices.P={method:'unrelated'}
+ expect(run(imported.data).projection).toEqual(r.projection)
+ manual.entries[1].amount=12000
+ expect(resumeForm(f,manual,day).credits[0].amount).toBe('120.00')
+})
+it('suppresses resolved inquiries and distinguishes an empty statement from a zero balance',()=>{
+ const d=example('Fully posted'),r=run(d)
+ expect(inquiry(r,term,day)).toBe('')
+ expect(nextAction(r).label).toBe('View breakdown')
+ expect(reconcile(d,'Spring 2027',day).projection).toEqual({status:'no-statement'})
+ d.entries[0].amount=r.credits
+ expect(run(d).projection).toEqual({status:'available',amount:0})
+})
+it('requires a second confirmation for an excess and prints the same conflict in report preview',()=>{
+ render(<App/>);click('Review match')
+ fireEvent.click(screen.getByRole('radio',{name:/Access Grant Plus/}));click('Confirm match')
+ expect(screen.getByRole('alert').textContent).toContain('$1,200.00')
+ click('Confirm assignment anyway');click('Export report')
+ const report=within(screen.getByRole('dialog'))
+ expect(report.getByText(/Projection pending review/)).toBeTruthy()
+ expect(report.getByText(/Confirmed net aid/).textContent).toContain('Excess posted aid $1,200.00')
+ expect(report.getByRole('button',{name:'Print / Save as PDF'})).toBeTruthy()
+})
+it('validates manual inputs without losing them and analyzes only after review',()=>{
+ render(<App/>);click('Enter my information');click('Continue');click('Continue')
+ expect(screen.getByRole('alert')).toBeTruthy()
+ fireEvent.change(screen.getByLabelText('Amount (USD)'),{target:{value:'1250'}})
+ click('Continue');click('Remove award');click('Continue');click('Continue');click('Analyze my bill')
+ expect(screen.getByText('Your statement says you owe').parentElement?.textContent).toContain('$1,250.00')
+ click('Edit my information');click('Continue')
+ expect((screen.getByLabelText('Amount (USD)') as HTMLInputElement).value).toBe('1250.00')
+})

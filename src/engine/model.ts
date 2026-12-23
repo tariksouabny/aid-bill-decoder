@@ -1,6 +1,6 @@
-export interface Installment { id:string; term:string; amount:number; date:string }
-export type AidType='grant'|'loan'|'work-study'
-export interface Award { id:string; name:string; total:number; aidType:AidType; feePercent?:number; installments:Installment[] }
+export interface Installment { id:string; term:string; amount:number; date:string; feeCents?:number }
+export type AidType='grant'|'scholarship'|'other'|'loan'|'work-study'
+export interface Award { id:string; name:string; total:number; aidType:AidType; feePercent?:number; partialSchedule?:boolean; installments:Installment[] }
 export interface Entry { id:string; term:string; date:string; description:string; type:'charge'|'credit'; amount:number; awardId:string }
 export type Choice = {method:'manual'|'suggestion'; awardId:string} | {method:'unrelated'|'unresolved'}
 export interface Dataset {awards:Award[]; entries:Entry[]; choices:Record<string,Choice>}
@@ -32,4 +32,7 @@ export function editEntry(data:Dataset,entry:Entry):Dataset {
   const choices={...data.choices}
   if(prior && (['term','date','description','type','awardId'] as const).some(k=>entry[k]!==prior[k])) delete choices[entry.id]
   return {...data,choices,entries:prior?data.entries.map(e=>e.id===entry.id?entry:e):[...data.entries,entry]}
+}
+export function displayDate(value:string) {
+  return value && validDate(value)?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z')):'Date unknown'
 }

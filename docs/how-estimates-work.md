@@ -14,7 +14,9 @@ AidTrace uses validated ISO dates and safe integer cents. It compares records yo
 
 For each grant or loan, net posted aid is linked statement credits minus linked charges. A linked charge is treated as a reversal; a tuition charge is not a reversal just because of its description. A status is **Fully reversed** when linked charges offset all linked credits. The signed difference is expected bill credit minus net posted aid, so overpayments remain visible as negative differences.
 
-The page's **Still expected** amount includes unresolved awards so the user can see what remains on the award schedule. The estimated balance subtracts only remaining aid on resolved awards. An award held for review is excluded from that estimate until its statement entries are matched or marked unrelated. Future dated installments may contribute after the selected date; they are not promises.
+For each award, outstanding = max(expected − net posted, 0) and excess = max(net posted − expected, 0). Sum these separately, never netting an overpayment against another award. A missing allocation is unknown, not a promise of zero. A known term amount entered manually can leave an unallocated annual remainder; it is not a fictional other semester.
+
+The projection has three states: no statement, pending review, and available. Only an available projection contains a numerical balance: statement balance minus eligible remaining aid. Pending matches, overpayments, negative net postings and allocation conflicts withhold the whole forecast. An estimate does not establish that a reversal will be restored. Gross matched credits, reversals, unrelated payments and unassigned credits stay separate.
 
 ## Matching and status
 

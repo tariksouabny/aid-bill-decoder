@@ -30,16 +30,22 @@ npm run build
 
 Every push to `main` runs the tests and deploys the static site to [GitHub Pages](https://tariksouabny.github.io/aid-bill-decoder/). No environment variables or server functions are required.
 
+## Use your own bill
+
+Choose **Enter my information**, set your term and date, then enter charges, awards and posted transactions. A combined tuition-and-fees charge is fine. Enter a term allocation only when you know it; the equal split requires an explicit selection. For loans, use either the fee amount or a known net disbursement. Mark personal or family payments as payments rather than aid. Review the records and choose **Analyze my bill**. Closing the wizard leaves the active records unchanged.
+
+**Explain my bill** traces the annual package to the selected term and the bill to posted transactions. **Export report** opens a preview; use **Print / Save as PDF** to keep a local copy. Review unusual assignments before confirming them. If an award is overfunded, its excess does not reduce another award's outstanding aid.
+
 ## Import your records
 
-Download [awards.csv](public/samples/awards.csv) and [statement.csv](public/samples/statement.csv) as templates. Choose **Import data → Preview import** to validate both files before replacing the current records. Imports run only in this browser.
+Download [awards.csv](public/samples/awards.csv) and [statement.csv](public/samples/statement.csv) as templates. Choose **Import data → Preview import** to validate both files before replacing the current records. Choose the term and as-of date in the preview. The date initially uses the latest statement posting. Imports run only in this browser.
 
 | File | Required columns | Optional columns |
 | --- | --- | --- |
 | Awards | installment_id, award_id, award_name, total_award_amount, term, expected_amount, expected_date | aid_type, fee_percent |
 | Statement | transaction_id, term, posting_date, description, type, amount, award_id | — |
 
-Award types are `grant`, `loan`, and `work-study`. Older award files without `aid_type` continue to import as grants. Loan `fee_percent` accepts up to three decimal places from 0 to 100 and applies only to loans. The estimated fee is rounded down to the cent; a loan's estimated bill credit is its installment less that fee. Work-study is excluded from expected bill credits, remaining aid, projections, and questions.
+Award types are `grant`, `scholarship`, `loan`, `other`, and `work-study`. Older award files without `aid_type` continue to import as grants. Loan `fee_percent` accepts up to three decimal places from 0 to 100 and applies only to loans. The estimated fee is rounded down to the cent; a loan's estimated bill credit is its installment less that fee. Work-study is excluded from expected bill credits, remaining aid, projections, and questions.
 
 Use ISO dates and positive dollar amounts with at most two decimal places. Quote fields containing commas. Statement `type` is `charge` or `credit`; the statement award ID and expected date may be blank. Repeat consistent award details for each installment. If only an annual award is known, leave its installment fields blank rather than inventing a split.
 
@@ -53,7 +59,7 @@ Use ISO dates and positive dollar amounts with at most two decimal places. Quote
 
 ## Privacy and limits
 
-Records and drafts stay in browser memory; refreshing loses changes. There is no account, backend, automatic email, or connection to a university. Imports support CSV only, not PDF or OCR. Name suggestions are not policy guidance and must be confirmed by the user. Awards under review are not included in the estimated balance.
+Records and drafts stay in browser memory; refreshing loses changes. There is no account, backend, automatic email, or connection to a university. Imports support CSV only, not PDF or OCR. Name suggestions are not policy guidance and must be confirmed by the user. An unresolved entry or award conflict withholds the overall projection until reviewed. Use **Browser only → Clear personal records** to return to synthetic data. Printed or downloaded copies are separate from browser memory.
 
 This tool is for informational purposes only. It is not an official university bill or financial aid determination. All included records are synthetic.
 

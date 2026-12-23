@@ -1,7 +1,7 @@
 import Papa from 'papaparse'
 import {parseMoney,sum,validDate,type AidType,type Award,type Dataset,type Entry} from '../engine/model'
 const awardFields='installment_id award_id award_name total_award_amount term expected_amount expected_date'.split(' ')
-const aidTypes:AidType[]=['grant','loan','work-study']
+const aidTypes:AidType[]=['grant','scholarship','loan','work-study','other']
 const entryFields='transaction_id term posting_date description type amount award_id'.split(' ')
 function read(csv:string,fields:string[],consume:(row:Record<string,string>)=>void,errors:string[],label:string) {
   const parsed=Papa.parse<Record<string,string>>(csv,{header:true,skipEmptyLines:'greedy',transformHeader:h=>h.trim(),transform:v=>v.trim()})
@@ -24,7 +24,7 @@ export function importCsv(awardCsv:string,entryCsv:string) {
   read(awardCsv,awardFields,r=>{
     const id=required(r.award_id,'award_id'),name=required(r.award_name,'award_name'),total=parseMoney(r.total_award_amount)
     const aidType=(r.aid_type||'grant').toLowerCase() as AidType
-    if(!aidTypes.includes(aidType))throw Error('Aid type must be grant, loan or work-study.')
+    if(!aidTypes.includes(aidType))throw Error('Unknown aid type. Use grant, scholarship, loan, work-study or other.')
     const fee=r.fee_percent?feePercent(r.fee_percent):undefined
     if(fee!==undefined&&aidType!=='loan')throw Error('Fee percent is only valid for loans.')
     const a=awards.get(id)??{id,name,total,aidType,feePercent:fee,installments:[]}
@@ -43,6 +43,7 @@ export function importCsv(awardCsv:string,entryCsv:string) {
     if(!amount)throw Error('Amount must be positive.')
     entries.push({id:r.transaction_id,term:required(r.term,'term'),date:date(r.posting_date),description:required(r.description,'description'),type:r.type,amount,awardId:r.award_id})
   },errors,'Statement')
+  if(!awards.size&&!entries.length)errors.push('Enter at least one award or statement record.')
   const data:Dataset={awards:[...awards.values()],entries,choices:{}}
   try {sum([...entries.map(e=>e.amount),...data.awards.map(a=>a.total),...data.awards.flatMap(a=>a.installments.map(i=>i.amount))])}catch{errors.push('Combined dataset exceeds the safe cent range.')}
   return {data,errors}
