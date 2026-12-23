@@ -2,7 +2,7 @@ import {afterEach,beforeAll,expect,it} from 'vitest'
 import {cleanup,fireEvent,render,screen,within} from '@testing-library/react'
 import App from '../src/App'
 import {example} from '../src/data/scenarios'
-import {reconcile,inquiry} from '../src/engine/reconcile'
+import {reconcile,inquiry,pendingMatchStakes} from '../src/engine/reconcile'
 import {explain,nextAction} from '../src/engine/guidance'
 import {manualDataset,newForm,resumeForm} from '../src/components/ManualEntry'
 import {importCsv} from '../src/data/import'
@@ -20,6 +20,13 @@ it('keeps an excess separate from another award’s shortfall and withholds the 
  expect(r).toMatchObject({outstanding:150000,excess:120000,projection:{status:'pending-review'}})
  expect(nextAction(r).heading).toContain('$1,200.00')
  expect(explain(r,term).map(x=>x.body).join(' ')).toContain('$1,500.00 outstanding')
+})
+it('shows only a supported conditional pending-match stake',()=>{
+ const d=example('Full award letter'),r=run(d)
+ expect(pendingMatchStakes(r)).toEqual({now:150000,conditional:30000})
+ const unknown=example('Ambiguous award')
+ unknown.awards[0].installments=[]
+ expect(pendingMatchStakes(reconcile(unknown,term,day))).toEqual({now:reconcile(unknown,term,day).outstanding,conditional:null})
 })
 it('tracks excessive reversals, replacement credits and the as-of boundary',()=>{
  const d=example('Reversed disbursement'), reversal=d.entries.find(e=>e.id==='B4')!

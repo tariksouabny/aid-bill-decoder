@@ -12,6 +12,12 @@ it('saves only on request, restores original decisions and clears the browser co
  expect(reconcile(restored.data,restored.term,restored.date).projection).toEqual({status:'available',amount:237906})
  writeWorkspaces(localStorage,[]);expect(savedWorkspaces(localStorage)).toEqual([])
 })
+it('preserves an optional bill due date and accepts older workspaces',()=>{
+ const w=sample();w.dueDate='2026-10-01'
+ const restored=decodeWorkspace(JSON.stringify(w));expect(restored.dueDate).toBe('2026-10-01')
+ const older={...w};delete older.dueDate
+ expect(decodeWorkspace(JSON.stringify(older)).dueDate).toBe('')
+})
 it('rejects invalid versions, duplicate IDs, unsafe money and orphan assignments',()=>{
  const w=sample();expect(()=>decodeWorkspace(JSON.stringify({...w,version:4}))).toThrow()
  w.data.choices.unknown={method:'unrelated'};expect(()=>decodeWorkspace(JSON.stringify(w))).toThrow()

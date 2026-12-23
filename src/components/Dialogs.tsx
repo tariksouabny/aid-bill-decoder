@@ -59,8 +59,10 @@ export function EntryForm({entry,data,save,remove}:{entry:Entry;data:Dataset;sav
  <label>Statement award ID (optional)<input value={data.awards.find(a=>a.id===e.awardId)?.displayRef??e.awardId} onChange={v=>set({...e,awardId:data.awards.find(a=>refOf(a)===v.target.value.trim())?.id??v.target.value.trim()})}/></label>
  {error&&<p role="alert">{error}</p>}<div className="actions"><button className="primary">Save transaction</button>{remove&&<button type="button" onClick={remove}>Remove transaction</button>}</div></form>
 }
-export function InquiryForm({r,term,date,draft,setDraft,stale}:{stale:boolean;r:Result;term:string;date:string;draft:string|null;setDraft:(v:string|null)=>void}){
- const [feedback,set]=useState(''),message=draft??inquiry(r,term,date)
+export function InquiryForm({r,term,date,dueDate,draft,setDraft,stale}:{stale:boolean;r:Result;term:string;date:string;dueDate:string;draft:string|null;setDraft:(v:string|null)=>void}){
+ const [feedback,set]=useState(''),base=draft??inquiry(r,term,date)
+ const protection=dueDate&&r.pending.length?` Please confirm whether the pending aid protects against late fees or billing holds, particularly because the bill is due ${displayDate(dueDate)}.`:''
+ const message=base?base+protection:''
  if(!message && draft===null)return <p>There are no current award questions to send.</p>
  return <>{stale&&<p role="status">Records have changed since this draft was edited. Regenerate to use current figures.</p>}<label>Editable inquiry<textarea rows={14} value={message} onChange={e=>setDraft(e.target.value)}/></label><div className="actions"><button className="primary" onClick={async()=>{try{await navigator.clipboard.writeText(message);set('Copied to clipboard.')}catch{set('Select the message and copy it manually.')}}}><Copy/>Copy message</button><button onClick={()=>{setDraft(null);set('Regenerated from current records.')}}><RefreshCw/>Regenerate</button></div><p role="status">{feedback}</p></>
 }

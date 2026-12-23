@@ -65,6 +65,21 @@ export function reconcile(data:Dataset,term:string,date:string) {
     pending}
 }
 export type Result=ReturnType<typeof reconcile>
+export function pendingMatchStakes(r:Result):{now:number;conditional:number|null}{
+ const now=r.outstanding
+ if(!r.pending.length)return {now,conditional:now}
+ if(r.rows.some(row=>row.award.aidType!=='work-study'&&!row.schedule.length))return {now,conditional:null}
+ const net={...Object.fromEntries(r.rows.map(row=>[row.award.id,row.net]))} as Record<string,number>
+ for(const record of r.pending){
+  const exact=record.candidates.filter(candidate=>candidate.score===1)
+  const awardId=record.entry.awardId
+  const row=exact.length===1?r.rows.find(item=>item.award.id===exact[0].award.id):awardId?r.rows.find(item=>item.award.id===awardId):undefined
+  if(!row||row.award.aidType==='work-study')return {now,conditional:null}
+  net[row.award.id]=(net[row.award.id]??0)+(record.entry.type==='credit'?record.entry.amount:-record.entry.amount)
+ }
+ const conditional=sum(r.rows.map(row=>row.award.aidType==='work-study'?0:Math.max(row.expected-(net[row.award.id]??row.net),0)))
+ return {now,conditional}
+}
 export function inquiry(result:Result,term:string,date:string) {
   const questions=result.rows.filter(r=>r.award.aidType!=='work-study' && r.status!=='Posted' && !(r.due>date)).map(r=>{
     const details=r.linked.map(({entry:e})=>displayDate(e.date)+' '+e.description+' ('+e.type+' '+usd(e.amount)+')').join('; ')
