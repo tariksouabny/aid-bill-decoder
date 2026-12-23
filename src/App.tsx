@@ -37,14 +37,18 @@ export default function App(){
  const workStudy=sum(r.rows.filter(a=>a.award.aidType==='work-study').map(a=>a.grossExpected))
  const expectedThisTerm=diff(diff(diff(annualTotal,otherTerms),loanFees),workStudy)
  const stillExpected=sum(r.rows.filter(a=>a.award.aidType!=='work-study').map(a=>a.remaining))
+ const stillExpectedLabel=r.pending.length?'Confirm a match to see':usd(stillExpected)
+ const matchedCredits=sum(r.records.filter(record=>record.linked&&record.entry.type==='credit').map(record=>record.entry.amount))
+ const unmatchedCredits=diff(r.credits,matchedCredits)
+ const noPostedCharges=r.charges===0,noBill=noPostedCharges&&r.credits===0
  const nextReview=r.pending[0]
  const details=[['Expected this term',r.expected,'expected'],['Aid already posted',r.net,'net'],['Still expected',stillExpected,'remaining'],['Estimated balance if aid posts',r.projected,'projected']] as const
  const close=()=>open('')
  return <><header className="top"><div className="top-inner"><a className="brand" href="#overview"><span className="brandmark"><Layers3/></span>AidTrace</a><nav><a href="#overview">Overview</a><a href="#awards">Awards</a><a href="#transactions">Statement</a></nav><span className="privacy"><LockKeyhole/>Browser only</span></div></header>
  <main id="overview"><div className="intro"><div><span className="eyebrow"><i/> {scenario==='Imported data'?'IMPORTED RECORDS':'SYNTHETIC DEMO'}</span><h1>Why doesn&apos;t my bill match my aid?</h1></div><button onClick={()=>open('import')}><Upload/>Import data</button></div>
  <div className="answers">
-  <section><h2>Your statement says you owe</h2><strong>{usd(Math.abs(r.balance))}</strong><small>{r.balance<0?'Your account has a credit.':'Charges less credits already posted.'}</small></section>
-  <section><h2>Still expected</h2><strong>{usd(stillExpected)}</strong><small>{r.pending.length?'Includes an amount that needs a match.':'After aid already posted.'}</small></section>
+  <section><h2>{r.balance<0?'Credit on your account':noBill?'Your statement':'Your statement says you owe'}</h2><strong>{noBill?'No bill posted for this term yet':usd(Math.abs(r.balance))}</strong>{noPostedCharges&&!noBill?<small>No bill posted for this term yet.</small>:!noBill&&<small>{r.balance<0?'Credits are greater than posted charges.':'Charges less credits already posted.'}</small>}</section>
+  <section><h2>Still expected</h2><strong>{stillExpectedLabel}</strong><small>{r.pending.length?'A posted entry needs a match first.':'After aid already posted.'}</small></section>
   <section><h2>What to do next</h2><p>{nextReview?'Confirm which award this statement credit belongs to.':'Ask your aid office about anything still outstanding.'}</p>
    <button className="primary" onClick={()=>nextReview?open('match:'+nextReview.entry.id):open('inquiry')}>{nextReview?'Review match':'Draft question'}</button></section>
  </div>
@@ -53,7 +57,7 @@ export default function App(){
   <span>Annual total <b>{usd(annualTotal)}</b></span><span>− Later terms <b>{usd(otherTerms)}</b></span>
   <span>− Loan fees <b>{usd(loanFees)}</b></span><span>− Work-study <b>{usd(workStudy)}</b></span>
   <strong>= Expected this term <b>{usd(expectedThisTerm)}</b></strong>
- </div><div className="breakdown-totals"><span>Posted <b>{usd(r.net)}</b></span><span>Still expected <b>{usd(stillExpected)}</b></span></div>
+ </div><div className="breakdown-totals"><span>Matched credits <b>{usd(matchedCredits)}</b></span><span>On your bill, not yet matched <b>{usd(unmatchedCredits)}</b></span><span>Statement credits <b>{usd(r.credits)}</b></span><span>Still expected <b>{stillExpectedLabel}</b></span></div>
  {r.pending.length>0&&<small>Still expected includes aid that needs a match; it is excluded from the estimate below until confirmed.</small>}</section>
  <div className="summary"><Bridge r={r} open={open}/></div>
 
@@ -66,7 +70,7 @@ export default function App(){
  {mode==='entry'&&entry&&<><h3>{entry.description}</h3><p>{entry.id} · {entry.term} · {entry.date}</p><p>{entry.type}: {usd(entry.amount)} · {record?.linked?.name??'No linked award'} · {record?.method}</p><button onClick={()=>open('match:'+id)}>Review decision</button></>}
  {mode==='import'&&<ImportForm apply={d=>{setOriginal(d);load('Imported data',d)}}/>}
  {mode==='inquiry'&&<InquiryForm r={r} term={term} date={date} draft={draft} setDraft={setDraft}/>}
- {['balance','expected','net','remaining','projected'].includes(mode)&&<><h3>{details.find(t=>t[2]===mode)?.[0]??'Statement balance'}</h3><p>{term} · As of {date}</p>
+ {['balance','expected','net','remaining','projected'].includes(mode)&&!(mode==='projected'&&noPostedCharges)&&<><h3>{details.find(t=>t[2]===mode)?.[0]??'Statement balance'}</h3><p>{term} · As of {date}</p>
  {(mode==='balance'||mode==='projected')&&<><p>Posted charges {usd(r.charges)} − posted credits {usd(r.credits)} = {usd(r.balance)}.</p>{r.records.map(({entry:e})=><button className="source" key={e.id} onClick={()=>open('entry:'+e.id)}>{e.id} · {e.description} · {e.type} {usd(e.amount)} ↗</button>)}</>}
  {mode==='projected'&&<p>Statement balance {usd(r.balance)} − confirmed remaining aid {usd(r.remaining)} = {usd(r.projected)} if those funds post. This is not guaranteed.</p>}
  {mode!=='balance'&&<><p>Expected aid later: {usd(r.future)}. Awards needing review: {r.review.length}. Amounts under review are not included in this estimate.</p>{r.rows.map(a=><AwardDetails key={a.award.id} row={a} open={open}/>)}</>}</>}

@@ -55,9 +55,11 @@ export type Result=ReturnType<typeof reconcile>
 export function inquiry(result:Result,term:string,date:string) {
   const questions=result.rows.filter(r=>r.award.aidType!=='work-study' && r.status!=='Posted' && !(r.due>date)).map(r=>{
     const details=r.linked.map(({entry:e})=>e.date+' '+e.description+' ('+e.type+' '+usd(e.amount)+')').join('; ')
-    const reversalQuestion=r.reversed?' Why was the linked amount of '+usd(r.reversed)+' reversed?':''
+    const unmatched=r.possible.filter(record=>record.entry.type==='credit').map(({entry:e})=>'My statement also shows an unmatched credit: "'+e.description+'" on '+e.date+' for '+usd(e.amount)+'. Could this credit belong to this award?')
+    const reversalQuestion=r.reversed?'Why was the linked amount of '+usd(r.reversed)+' reversed?':''
     const scheduleText=r.award.aidType==='loan'?'my loan schedule shows '+usd(r.grossExpected)+' before a '+usd(r.fee)+' fee, for an estimated bill credit of '+usd(r.expected):'my schedule shows '+usd(r.expected)
-    return r.award.name+': '+scheduleText+(r.due?' expected '+r.due:' with no confirmed date')+'. '+(details?'My statement lists '+details+'. ':'')+reversalQuestion+' '+(r.reasons.length?'Could you clarify the allocation and which entries apply?':'The net posted amount is '+usd(r.net)+', a difference of '+usd(r.remaining)+'. Could you confirm the timing and whether I need to take any action?')
+    const response=r.reasons.length?'Could you explain how this award applies to my bill and which statement entries belong to it?':'The net posted amount is '+usd(r.net)+', a difference of '+usd(r.remaining)+'. Could you confirm when the remaining amount will arrive and whether I need to do anything?'
+    return [r.award.name+': '+scheduleText+(r.due?' expected '+r.due:' with no confirmed date')+'.',details?'My statement lists '+details+'.':'',...unmatched,reversalQuestion,response].filter(Boolean).join(' ')
   })
   return 'Subject: question about '+term+' financial aid\n\nHello,\n\nI am reviewing my '+term+' statement as of '+date+'.\n\n'+(questions.join('\n\n')||'I have no current award questions to report.')+'\n\nThank you.'
 }

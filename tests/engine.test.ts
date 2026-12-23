@@ -36,6 +36,12 @@ describe('financial record invariants',()=>{
   expect(r.rows.find(row=>row.award.id==='A2')?.status).toBe('Posted')
   expect(inquiry(r,term,day)).not.toContain('Access Grant Plus')
  })
+ it('includes possible unmatched credits in plain-language questions without extra spaces',()=>{
+  const message=inquiry(run(),term,day)
+  expect(message).toContain('unmatched credit: "Access Grant" on 2026-09-10 for $1,200.00')
+  expect(message).not.toContain('clarify the allocation')
+  expect(message).not.toContain('  ')
+ })
  it('calculates the full award-letter balance and excludes work-study from bill aid',()=>{
   const d=example('Full award letter'),r=run(d)
   expect(r).toMatchObject({charges:1140000,credits:872094,balance:267906,expected:902094,net:752094,remaining:0,projected:267906})
