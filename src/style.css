@@ -104,3 +104,29 @@ tbody tr{transition:background-color 120ms var(--ease)}tbody tr:hover{background
 @media print{.tour-box,.saved-toast{display:none!important}}
 @media(max-width:650px){.intro .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.intro .actions button{min-height:44px;padding:6px;font-size:12px;line-height:1.3}.utility{margin:0 0 10px}.pdf-row summary{padding:6px 0}}
 @media(prefers-reduced-motion:no-preference){.value-update{animation:reveal 350ms var(--ease)}dialog:has(textarea) [role=status]{animation:reveal 200ms var(--ease)}}
+.mobile-record-cards{display:none}
+.record-card{border:1px solid #d5ddd6;border-radius:8px;background:#fff;padding:14px;margin:10px 0;min-width:0}
+.record-card h3{overflow-wrap:anywhere}.record-card>small{display:block;margin-top:3px;color:#5e6d65}.record-card dl{display:grid;gap:8px;margin:12px 0}.record-card dl>div{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(0,1fr);gap:10px;align-items:start}.record-card dt{color:#627168;font-size:12px}.record-card dd{margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere}.record-card button{width:100%;min-height:44px}
+@media(max-width:650px){
+ html,body,#root{max-width:100%;overflow-x:hidden}
+ .top-inner{height:98px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:54px 44px;gap:0 8px}
+ .top nav{display:flex!important;grid-column:1/-1;height:44px;width:100%;justify-content:space-around;gap:4px;border-top:1px solid #e2e7e2}
+ .top nav a{height:44px;min-width:72px;padding:0 8px}
+ .privacy{height:44px;margin-left:0;min-width:44px}
+ button,select,input{min-height:44px}
+ #awards>.scroll,#transactions>.scroll{display:block;overflow:visible;width:100%}
+ #awards table,#transactions table{display:block;width:100%;table-layout:fixed}
+ #awards thead,#transactions thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ #awards tbody,#transactions tbody{display:grid;gap:10px}
+ #awards tr,#transactions tr{display:grid;border:1px solid #d5ddd6;border-radius:8px;background:#fff;padding:10px}
+ #awards td,#transactions td{display:grid;grid-template-columns:minmax(96px,.75fr) minmax(0,1.25fr);gap:8px;align-items:center;width:100%;text-align:right!important;border:0!important;padding:5px 0!important;overflow-wrap:anywhere}
+ #awards td::before,#transactions td::before{content:attr(data-label);text-align:left;font-size:12px;font-weight:650;color:#627168}
+ #awards td[data-label=""],#transactions td[data-label=""]{display:flex;justify-content:flex-end}
+ #awards td[data-label=""]::before,#transactions td[data-label=""]::before{display:none}
+ #awards td button,#transactions td button{min-height:44px}
+ .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}.filters select{width:100%}
+ .section-head{align-items:flex-start}.section-head>button{min-height:44px}
+}
+@media(max-width:360px){.top-inner,.brand{min-width:0}.brand{font-size:15px}.brandmark{width:30px;height:30px}.privacy{font-size:0;width:44px;padding:8px}.privacy svg{width:18px;height:18px}}
+button,select,input{min-height:44px}
+.top nav a{min-height:44px}

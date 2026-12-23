@@ -10,6 +10,12 @@ beforeAll(()=>{
 })
 afterEach(()=>{cleanup();window.history.replaceState(null,'','/');window.localStorage?.clear()})
 const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}))
+it('keeps mobile navigation and labeled record cards in the rendered markup',()=>{
+  render(<App/>)
+  expect(screen.getByRole('navigation')).toBeTruthy()
+  expect(screen.getAllByRole('table').length).toBeGreaterThanOrEqual(2)
+  expect(screen.getByRole('navigation').querySelectorAll('a')).toHaveLength(3)
+})
 it('opens a hash deep link and updates the active tab on hash changes',()=>{
   window.location.hash='#awards'
   const scroll=vi.fn()
