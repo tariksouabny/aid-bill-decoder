@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {X,Copy,RefreshCw,Upload} from 'lucide-react'
-import {displayDate,editEntry,parseMoney,sum,usd,validDate,type Dataset,type Entry,type Choice} from '../engine/model'
+import {refOf,displayDate,editEntry,parseMoney,sum,usd,validDate,type Dataset,type Entry,type Choice} from '../engine/model'
 import {decisionLabel,inquiry,type Result} from '../engine/reconcile'
 import {importCsv} from '../data/import'
 
@@ -29,7 +29,7 @@ export function MatchForm({row,awards,save}:{row:Result['records'][number];award
  const confirm=()=>save({method:row.candidates.some(c=>c.award.id===id)?'suggestion':'manual',awardId:id})
 
  const ordered=[...candidates,...awards.filter(a=>a.award.aidType!=='work-study'&&a.schedule.length&&!candidates.some(c=>c.id===a.award.id)).map(a=>a.award)]
- return <><div className="match-record"><small>{e.id} · {displayDate(e.date)} · {e.term}</small><h3>{e.description}</h3><strong>{usd(e.amount)} {e.type}</strong><small>Statement ID: {e.awardId||'None'} · {decisionLabel(row.method)}</small></div>
+ return <><div className="match-record"><small>{refOf(e)} · {displayDate(e.date)} · {e.term}</small><h3>{e.description}</h3><strong>{usd(e.amount)} {e.type}</strong><small>Statement ID: {awards.find(a=>a.award.id===e.awardId)?.award.displayRef||e.awardId||'None'} · {decisionLabel(row.method)}</small></div>
  <fieldset className="choices"><legend>Which award does this entry belong to?</legend>
  {ordered.map(a=>{
    const info=impact(a.id)
@@ -56,7 +56,7 @@ export function EntryForm({entry,data,save,remove}:{entry:Entry;data:Dataset;sav
  <label>Type<select value={e.type} onChange={v=>set({...e,type:v.target.value==='charge'?'charge':'credit'})}><option>credit</option><option>charge</option></select></label>
  <label>Amount (USD)<input required inputMode="decimal" value={amount} onChange={v=>setAmount(v.target.value)}/></label>
  {e.type==='credit'&&<label><input type="checkbox" checked={payment} onChange={ev=>setPayment(ev.target.checked)}/>Personal, family or other unrelated payment</label>}
- <label>Statement award ID (optional)<input value={e.awardId} onChange={v=>set({...e,awardId:v.target.value.trim()})}/></label>
+ <label>Statement award ID (optional)<input value={data.awards.find(a=>a.id===e.awardId)?.displayRef??e.awardId} onChange={v=>set({...e,awardId:data.awards.find(a=>refOf(a)===v.target.value.trim())?.id??v.target.value.trim()})}/></label>
  {error&&<p role="alert">{error}</p>}<div className="actions"><button className="primary">Save transaction</button>{remove&&<button type="button" onClick={remove}>Remove transaction</button>}</div></form>
 }
 export function InquiryForm({r,term,date,draft,setDraft,stale}:{stale:boolean;r:Result;term:string;date:string;draft:string|null;setDraft:(v:string|null)=>void}){

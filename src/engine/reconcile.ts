@@ -1,4 +1,4 @@
-import {sum,diff,loanFee,usd,displayDate,type Award,type Entry,type Dataset,type Choice} from './model'
+import {refOf,sum,diff,loanFee,usd,displayDate,type Award,type Entry,type Dataset,type Choice} from './model'
 export type Projection = {status:'available';amount:number} | {status:'pending-review';reasons:string[]} | {status:'no-statement'}
 const words=(s:string)=>[...new Set(s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim().split(/\s+/).filter(Boolean))]
 function match(e:Entry, awards:Award[], choice?:Choice) {
@@ -40,17 +40,17 @@ export function reconcile(data:Dataset,term:string,date:string) {
     const reversed=sum(linked.filter(r=>r.entry.type==='charge').map(r=>r.entry.amount))
     const reasons:string[]=[]
     if(award.aidType!=='work-study' && (schedule.length!==1 || (!award.partialSchedule && sum(award.installments.map(i=>i.amount))!==award.total))) reasons.push('Allocation is incomplete or requires installment-level review.')
-    if(possible.length) reasons.push('Resolve statement '+possible.map(r=>r.entry.id).join(', ')+' before projecting this award.')
-    if(award.aidType!=='work-study' && net<0) reasons.push('Reversals exceed posted credits.')
+    if(possible.length) reasons.push('Resolve statement '+possible.map(r=>refOf(r.entry)).join(', ')+' before projecting this award.')
+    if(award.aidType!=='work-study' && net<0) reasons.push('Reversals exceed posted credits by '+usd(-net)+'. Ask the aid office to verify the adjustment.')
     if(award.aidType!=='work-study' && remaining<0) reasons.push('Posted aid exceeds the allocation by '+usd(-remaining)+'.')
     const status=award.aidType==='work-study'?'Work-study':reasons.length?'Needs review':remaining===0?'Posted':net>0?'Partly posted':reversed>0?'Fully reversed':due && due>=date?'Not yet due':'Unmatched'
-    return {outstanding:Math.max(remaining,0),excess:Math.max(-remaining,0),award,schedule,grossExpected,fee,expected,linked,net,remaining,due,timing,possible,reasons,status,reversed}
+    return {outstanding:net<0?0:Math.max(remaining,0),excessReversal:Math.max(0,-net),excess:Math.max(-remaining,0),award,schedule,grossExpected,fee,expected,linked,net,remaining,due,timing,possible,reasons,status,reversed}
   })
   const resolved=rows.filter(r=>!r.reasons.length)
   const remaining=sum(resolved.map(r=>r.remaining))
   const pending=records.filter(r=>r.review),review=rows.filter(r=>r.reasons.length)
   const projection:Projection=!records.length?{status:'no-statement'}:pending.length||review.length?
-    {status:'pending-review',reasons:[...new Set([...pending.map(r=>'Review '+r.entry.id+': '+r.entry.description),...review.flatMap(r=>r.reasons.map(reason=>r.award.name+': '+reason))])]}:
+    {status:'pending-review',reasons:[...new Set([...pending.map(r=>'Review '+refOf(r.entry)+': '+r.entry.description),...review.flatMap(r=>r.reasons.map(reason=>r.award.name+': '+reason))])]}:
     {status:'available',amount:diff(balance,remaining)}
   const annual=sum(data.awards.map(a=>a.total))
   const otherTerms=sum(data.awards.flatMap(a=>a.installments.filter(i=>i.term!==term).map(i=>i.amount)))
@@ -77,7 +77,7 @@ export function inquiry(result:Result,term:string,date:string) {
   if(!result.records.length)return ''
   if(!questions.length && result.pending.length)questions.push(...result.pending.map(({entry:e})=>'Could you clarify which award, if any, the '+usd(e.amount)+' '+e.description+' entry on '+displayDate(e.date)+' relates to?'))
   if(!questions.length)return ''
-  return 'Subject: question about '+term+' financial aid\n\nHello,\n\nI am reviewing my '+term+' statement as of '+date+'.\n\n'+(questions.join('\n\n'))+'\n\nThank you.'
+  return 'Subject: question about '+term+' financial aid\n\nHello,\n\nI am reviewing my '+term+' statement as of '+displayDate(date)+'.\n\n'+(questions.join('\n\n'))+'\n\nThank you.'
 }
 export function decisionLabel(method:string) {
   const names:Record<string,string>={'exact ID':'Matched by ID',suggestion:'Confirmed match',manual:'Manually linked',unrelated:'Unrelated payment',unresolved:'Needs confirmation','invalid ID':'Unknown award ID','ordinary charge':'Statement charge'}

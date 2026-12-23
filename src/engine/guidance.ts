@@ -17,11 +17,11 @@ export function nextAction(r:Result) {
 export function explain(r:Result,term:string) {
  const adjustments=[[r.otherTerms,'allocated to other terms'],[r.unallocated,'not allocated in the supplied schedule'],[r.wages,'in work-study wages'],[r.fees,'in loan fees']] as const
  const allocation=adjustments.filter(([value])=>value!==0).map(([v,label])=>usd(v)+' '+label).join('; ')
- const differences=r.rows.filter(a=>a.status!=='Posted' && a.status!=='Work-study').map(a=>a.award.name+': '+(a.excess?usd(a.excess)+' above its allocation':!a.schedule.length?'term allocation unknown':usd(a.outstanding)+' outstanding')+'. '+(a.reversed?usd(a.reversed)+' reversed. ':'')+a.reasons.join(' '))
- const forecast=r.projection.status==='available'?'If '+usd(r.remaining)+' more aid posts, your balance would be '+usd(r.projection.amount)+'.':r.projection.status==='pending-review'?'Projection pending review. '+r.projection.reasons.join(' '):'No statement is available for this term.'
+ const differences=r.rows.filter(a=>a.status!=='Posted' && a.status!=='Work-study').map(a=>a.award.name+': '+(a.excessReversal?usd(a.excessReversal)+' reversed beyond posted credits':a.excess?usd(a.excess)+' above its allocation':!a.schedule.length?'term allocation unknown':usd(a.outstanding)+' outstanding')+'. '+(a.reversed?usd(a.reversed)+' reversed. ':''))
+ const forecast=r.projection.status==='available'?'If '+usd(r.remaining)+' more aid posts, your balance would be '+usd(r.projection.amount)+'.':r.projection.status==='pending-review'?'Projection pending review.':'No statement is available for this term.'
  return [
  {title:'How much aid applies to this term?',body:'Your annual package is '+usd(r.annual)+'. '+(allocation?allocation+'. ':'')+'Your confirmed schedule lists '+usd(r.expected)+' toward '+term+'.',target:'expected'},
  {title:'How much has actually posted?',body:r.records.length?usd(r.charges)+' in charges less '+usd(r.credits)+' in credits leaves '+usd(Math.abs(r.balance))+(r.balance<0?' in account credit.':' on your bill.')+' Net posted aid: '+usd(r.net)+'. '+(r.payments?'Other payments: '+usd(r.payments)+'. ':'')+(r.reversed?'Gross aid credits: '+usd(r.grossCredits)+' less '+usd(r.reversed)+' in reversals.':''):'No posted records for this term and date.',target:'balance'},
  {title:'Why is there a difference?',body:[...differences,forecast].join(' '),target:'remaining'},
- {title:'What should I do next?',body:nextAction(r).heading+'.',target:nextAction(r).target}]
+ {title:'What should I do next?',body:nextAction(r).label+' — '+nextAction(r).heading+'.',target:nextAction(r).target}]
 }

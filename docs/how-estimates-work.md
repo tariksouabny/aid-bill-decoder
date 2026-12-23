@@ -14,7 +14,7 @@ AidTrace uses validated ISO dates and safe integer cents. It compares records yo
 
 For each grant or loan, net posted aid is linked statement credits minus linked charges. A linked charge is treated as a reversal; a tuition charge is not a reversal just because of its description. A status is **Fully reversed** when linked charges offset all linked credits. The signed difference is expected bill credit minus net posted aid, so overpayments remain visible as negative differences.
 
-For each award, outstanding = max(expected − net posted, 0) and excess = max(net posted − expected, 0). Sum these separately, never netting an overpayment against another award. A missing allocation is unknown, not a promise of zero. A known term amount entered manually can leave an unallocated annual remainder; it is not a fictional other semester.
+When reversals exceed gross linked credits, preserve the signed difference for diagnosis but withhold collectible outstanding aid on that award. A $1,500 credit offset by $1,700 in charges is a $200 excess reversal, not $1,700 of expected future cash. For all other awards, outstanding = max(expected − net posted, 0) and excess = max(net posted − expected, 0). Sum these separately, never netting an overpayment against another award. A missing allocation is unknown, not a promise of zero. A known term amount entered manually can leave an unallocated annual remainder; it is not a fictional other semester.
 
 The projection has three states: no statement, pending review, and available. Only an available projection contains a numerical balance: statement balance minus eligible remaining aid. Pending matches, overpayments, negative net postings and allocation conflicts withhold the whole forecast. An estimate does not establish that a reversal will be restored. Gross matched credits, reversals, unrelated payments and unassigned credits stay separate.
 
@@ -31,3 +31,9 @@ Each statement entry has at most one link. Changing its amount preserves a confi
 Until a posted credit is assigned or marked unrelated, every award with a positive difference is held back from the estimated balance. An explicit ID paired with another same-term award's exact normalized name also requires confirmation.
 
 For T term transactions and A term awards, ranking suggestions costs O(T × A log A) for bounded description lengths. Reviewing each award against all candidate lists can cost O(T × A²) in the dense case. Retained suggestions occupy O(T × A) space. AidTrace is an in-memory tool for individual statements, not a batch institutional accounting system.
+
+## Reviewed documents and saved copies
+
+PDF import extracts positioned text, groups lines by page and maps recognized financial columns. Annual totals, term allocations and account activity are distinct. Negative signs without a reliable direction require review. A repeated candidate starts excluded; source text and page numbers remain visible during review. The sample action and uploaded PDFs use the same worker and parser. After confirmation, only domain records and decisions enter the workspace, not the document bytes.
+
+A version-1 JSON workspace carries a name, selected term and date, synthetic indicator, awards, statement rows, and matching decisions. Restore checks safe cent bounds, real dates, types, uniqueness and same-term assignment targets before replacing active records. Local saving and JSON export are explicit actions. Display references do not participate in matching.

@@ -2,13 +2,21 @@
 
 [Open the live demo](https://tariksouabny.github.io/aid-bill-decoder/)
 
-AidTrace compares a college award letter with statement activity so you can see what the bill says, what aid is still expected, and what to ask next. It is a browser-only tool: no account, backend, chatbot, or PDF parsing.
+AidTrace compares a college award letter with statement activity so you can see what the bill says, what aid is still expected, and what to ask next. It is a browser-only tool: no account, backend or connection to a university.
 
 ## Start with the full award letter
 
 The synthetic Fall 2026 example is dated September 15. It shows $11,400 in tuition and $8,720.94 in posted credits, leaving **$2,679.06 owed**. A $1,200 Access Grant credit is not matched yet. Review the suggested match to see that the fall grant allocation is $1,500, not the $3,000 annual amount. If confirmed, $300 remains expected and the estimated bill balance becomes **$2,379.06**.
 
 The example also includes a $2,750 loan installment with a $29.06 fee, for an estimated $2,720.94 bill credit. Work-study is shown separately because it is paid as wages and is not expected on the bill. Other synthetic examples cover partial and full posting, reversals, ambiguous names, upcoming aid, and split credits.
+
+## Try the PDF workflow
+
+Open **Import PDFs → Try sample PDFs**. The browser reads the actual [award letter](public/samples/award-letter.pdf) and [billing statement](public/samples/billing-statement.pdf). Expand a candidate to compare its fields with the source text and page number. Correct amounts, classifications or allocations, exclude duplicates, or add a missing row. Nothing replaces the active bill until you confirm.
+
+You can supply either document or both. Text-based PDFs are limited to 12 MB and 30 pages each. PDF.js reconstructs rows from text positions; it does not perform OCR or guarantee recognition of a school's layout. No raw PDFs are saved. Unknown directions, dates and term allocations require review. Regenerate the fictional samples with `node scripts/sample-documents.mjs`.
+
+**Take a tour** walks through the current workspace without replacing its records. **Workspaces** lets you explicitly save a named copy on this device, rename or delete it, or export and restore a versioned JSON file.
 
 ## Run locally
 
@@ -59,7 +67,7 @@ Use ISO dates and positive dollar amounts with at most two decimal places. Quote
 
 ## Privacy and limits
 
-Records and drafts stay in browser memory; refreshing loses changes. There is no account, backend, automatic email, or connection to a university. Imports support CSV only, not PDF or OCR. Name suggestions are not policy guidance and must be confirmed by the user. An unresolved entry or award conflict withholds the overall projection until reviewed. Use **Browser only → Clear personal records** to return to synthetic data. Printed or downloaded copies are separate from browser memory.
+By default records and drafts stay in browser memory. Only **Save on this device** writes a workspace to browser local storage. A saved workspace may be readable by anyone using that browser profile. Exported JSON is a plain financial document; keep it private. There is no account, backend, automatic email, or connection to a university. Imports support CSV and selectable-text PDFs, not scans or password-protected documents. Name suggestions are not policy guidance and must be confirmed by the user. An unresolved entry or award conflict withholds the overall projection until reviewed. Use **Browser only → Clear personal records** to return to synthetic data. Use **Workspaces → Clear all local records** to remove saved copies too. Printed or downloaded files are independent. There is no configured account provider and no cloud synchronization.
 
 This tool is for informational purposes only. It is not an official university bill or financial aid determination. All included records are synthetic.
 

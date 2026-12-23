@@ -1,7 +1,7 @@
-export interface Installment { id:string; term:string; amount:number; date:string; feeCents?:number }
+export interface Installment { id:string; displayRef?:string; term:string; amount:number; date:string; feeCents?:number }
 export type AidType='grant'|'scholarship'|'other'|'loan'|'work-study'
-export interface Award { id:string; name:string; total:number; aidType:AidType; feePercent?:number; partialSchedule?:boolean; installments:Installment[] }
-export interface Entry { id:string; term:string; date:string; description:string; type:'charge'|'credit'; amount:number; awardId:string }
+export interface Award { id:string; displayRef?:string; name:string; total:number; aidType:AidType; feePercent?:number; partialSchedule?:boolean; installments:Installment[] }
+export interface Entry { id:string; displayRef?:string; term:string; date:string; description:string; type:'charge'|'credit'; amount:number; awardId:string }
 export type Choice = {method:'manual'|'suggestion'; awardId:string} | {method:'unrelated'|'unresolved'}
 export interface Dataset {awards:Award[]; entries:Entry[]; choices:Record<string,Choice>}
 export function safe(value:number) {
@@ -35,4 +35,10 @@ export function editEntry(data:Dataset,entry:Entry):Dataset {
 }
 export function displayDate(value:string) {
   return value && validDate(value)?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z')):'Date unknown'
+}
+export const refOf=(record:{id:string;displayRef?:string})=>record.displayRef??record.id
+export function nextRef(prefix:string,records:{id:string;displayRef?:string}[]){
+ const used=new Set(records.map(refOf));let n=1
+ while(used.has(prefix+n))n++
+ return prefix+n
 }
