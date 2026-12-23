@@ -3,7 +3,8 @@ import {nextRef,displayDate,usd,parseMoney,sum,validDate,type Dataset,type AidTy
 const uid=():string=>crypto.randomUUID()
 const transaction=(date:string,displayRef='T1')=>({id:uid(),displayRef,description:'',date,amount:'',kind:'Aid credit',awardId:''})
 const award=(displayRef='A1')=>({key:uid(),displayRef,id:'',name:'',type:'grant',annual:'',allocation:'',date:'',fee:'',feeMode:'Fee amount',unknown:false})
-export const newForm=(term:string,date:string)=>({term,date,charges:[{...transaction(date),description:'Tuition'}],awards:[award()],credits:[] as ReturnType<typeof transaction>[]})
+const localToday=()=>{const today=new Date();return `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`}
+export const newForm=(...demoDefaults:[term:string,date:string])=>{void demoDefaults;const date=localToday();return {term:'',date,charges:[{...transaction(date),description:'Tuition'}],awards:[award()],credits:[] as ReturnType<typeof transaction>[]}}
 export type FormData=ReturnType<typeof newForm>
 // Reopen the wizard from the ledger, not from an obsolete copy of the original transactions.
 export function resumeForm(saved:FormData,data:Dataset,date:string):FormData {

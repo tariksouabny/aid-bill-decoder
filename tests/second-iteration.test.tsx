@@ -32,6 +32,8 @@ it('tracks excessive reversals, replacement credits and the as-of boundary',()=>
 })
 it('generates comparable manual and CSV balances and separates a family payment',()=>{
  const f=newForm(term,day)
+ f.term=term
+ f.date=day
  Object.assign(f.charges[0],{amount:'1000',date:day})
  Object.assign(f.awards[0],{name:'Loan',id:'L',type:'loan',annual:'500',allocation:'500',fee:'5'})
  f.credits.push({...f.charges[0],id:'P',description:'Family payment',kind:'Family payment',amount:'100'})
@@ -42,6 +44,13 @@ it('generates comparable manual and CSV balances and separates a family payment'
  expect(run(imported.data).projection).toEqual(r.projection)
  manual.entries[1].amount=12000
  expect(resumeForm(f,manual,day).credits[0].amount).toBe('120.00')
+})
+it('starts a personal entry with a blank term and today as its local date',()=>{
+ const f=newForm(term,day)
+ const today=new Date()
+ const local=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`
+ expect(f.term).toBe('')
+ expect(f.date).toBe(local)
 })
 it('suppresses resolved inquiries and distinguishes an empty statement from a zero balance',()=>{
  const d=example('Fully posted'),r=run(d)
@@ -62,9 +71,10 @@ it('requires a second confirmation for an excess and prints the same conflict in
  expect(report.getByRole('button',{name:'Print / Save as PDF'})).toBeTruthy()
 })
 it('validates manual inputs without losing them and analyzes only after review',()=>{
- render(<App/>);click('Enter my information');click('Continue');click('Continue')
+ render(<App/>);click('Enter my information');const dialog=screen.getByRole('dialog');fireEvent.change(within(dialog).getByLabelText('Academic term'),{target:{value:term}});fireEvent.change(within(dialog).getByLabelText('As-of date'),{target:{value:day}});click('Continue');click('Continue')
  expect(screen.getByRole('alert')).toBeTruthy()
  fireEvent.change(screen.getByLabelText('Amount (USD)'),{target:{value:'1250'}})
+ fireEvent.change(screen.getByLabelText('Posting date'),{target:{value:day}})
  click('Continue');click('Remove award');click('Continue');click('Continue');click('Analyze my bill')
  expect(screen.getByText('Your statement says you owe').parentElement?.textContent).toContain('$1,250.00')
  click('Edit my information');click('Continue')

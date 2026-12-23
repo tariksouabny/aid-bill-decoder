@@ -10,7 +10,7 @@ import {ManualEntry,newForm,resumeForm,type FormData} from './components/ManualE
 import {BillSummary} from './components/BillSummary'
 import {Tour} from './components/Tour'
 import {Workspaces} from './components/Workspaces'
-import type {Workspace} from './data/workspace'
+import {WORKSPACE_STORAGE_KEY,type Workspace} from './data/workspace'
 const PdfImport=lazy(()=>import('./components/PdfImport'))
 const defaultTerm='Fall 2026',defaultDate='2026-09-15',defaultScenario='Full award letter'
 const getTerms=(data:Dataset)=>[...new Set([...data.awards.flatMap(a=>a.installments.map(i=>i.term)),...data.entries.map(e=>e.term)])]
@@ -35,10 +35,11 @@ export default function App(){
  const [modal,open]=useState(''),[notice,setNotice]=useState(''),[draft,setDraft]=useState<string|null>(null)
  const [manual,setManual]=useState<FormData>(),[draftSource,setDraftSource]=useState('')
  const [tour,showTour]=useState(false),[workspace,setWorkspace]=useState(''),[savedState,setSavedState]=useState(''),[restoredDemo,setRestoredDemo]=useState(false)
- const [highlight,highlightRow]=useState(''),[section,selectSection]=useState('overview')
+ const [highlight,highlightRow]=useState(''),[section,selectSection]=useState(()=>{const hash=window.location.hash.slice(1);return ['overview','awards','transactions'].includes(hash)?hash:'overview'})
  const signature=JSON.stringify([data,term,date]),dirty=Boolean(workspace&&signature!==savedState)
  useEffect(()=>{if(!dirty)return;const guard=(e:BeforeUnloadEvent)=>e.preventDefault();window.addEventListener('beforeunload',guard);return ()=>window.removeEventListener('beforeunload',guard)},[dirty])
  useEffect(()=>{if(!highlight)return;const timer=setTimeout(()=>highlightRow(''),550);return ()=>clearTimeout(timer)},[highlight])
+ useEffect(()=>{let timer=0;const syncHash=()=>{clearTimeout(timer);const hash=window.location.hash.slice(1);const next=['overview','awards','transactions'].includes(hash)?hash:'overview';selectSection(next);timer=window.setTimeout(()=>document.getElementById(next)?.scrollIntoView?.({block:'start'}),0)};syncHash();window.addEventListener('hashchange',syncHash);window.addEventListener('popstate',syncHash);return()=>{clearTimeout(timer);window.removeEventListener('hashchange',syncHash);window.removeEventListener('popstate',syncHash)}},[])
  const r=reconcile(data,term,date),terms=getTerms(data)
  function load(name:string,source?:Dataset){
    setWorkspace('');setRestoredDemo(false);highlightRow('')
@@ -53,7 +54,8 @@ export default function App(){
  const details=[['Expected this term',r.expected,'expected'],['Aid already posted',r.net,'net'],['Still expected',stillExpected,'remaining'],['Estimated balance if aid posts',null,'projected']] as const
  const discardChanges=()=>!dirty||window.confirm('Leave this workspace without saving the changes?')
  const close=()=>open('')
- function clearRecords(){setOriginal(undefined);setManual(undefined);setDraft(null);setDraftSource('');load(defaultScenario)}
+ function resetRecords(){window.localStorage.removeItem(WORKSPACE_STORAGE_KEY);setOriginal(undefined);setManual(undefined);setDraft(null);setDraftSource('');setWorkspace('');setSavedState('');setRestoredDemo(false);load(defaultScenario)}
+ function clearRecords(){if(window.confirm('Clear personal records and remove all saved AidTrace workspaces on this browser?'))resetRecords()}
  function restore(w:Workspace){setOriginal(w.data);setManual(undefined);setDraft(null);load('Imported data',w.data);setTerm(w.term);setDate(w.date);setWorkspace(w.name);setRestoredDemo(w.synthetic);setSavedState(JSON.stringify([w.data,w.term,w.date]))}
  const current:Workspace={version:1,name:workspace||term+' records',term,date,data,synthetic:!personal||restoredDemo}
 
@@ -80,8 +82,8 @@ export default function App(){
  <StatementActivity data={data} term={term} r={r} open={open}/><footer className="disclaimer"><Scale/>This tool is for informational purposes only. It is not an official university bill or financial aid determination.</footer>{highlight?<div className="saved-toast" role="status">Match confirmed · bill balance unchanged</div>:<span className="sr-only" role="status">{notice}</span>}{tour&&<Tour r={r} close={()=>showTour(false)}/>} </main>
  {modal&&<Dialog key={modal} close={close} title={mode==='workspaces'?'Saved workspaces':mode==='pdf'?'Import financial PDFs':mode==='manual'?'Enter my information':mode==='report'?'Report preview':mode==='explain'?'Explain my bill':mode==='privacy'?'Browser-only records':mode==='match'?'Review statement match':mode==='award'?'Award details':mode==='import'?'Import financial records':mode==='inquiry'?'Draft a question':mode==='new'?'Add transaction':mode==='edit'?'Edit transaction':'Explain this amount'}>
  {mode==='pdf'&&<Suspense fallback={<p role="status">Loading PDF reader…</p>}><PdfImport manual={()=>open('manual')} apply={(d,synthetic)=>{setManual(undefined);setOriginal(d);load('Imported data',d);setRestoredDemo(synthetic)}}/></Suspense>}
- {mode==='workspaces'&&<Workspaces current={current} load={restore} mark={(name,saved)=>{setWorkspace(name);if(saved)setSavedState(signature)}} forget={clearRecords}/>}
- {mode==='privacy'&&<><p>Your financial records are processed in this browser. AidTrace does not require an account or upload your records to a server. Records disappear on refresh unless you explicitly save a workspace on this device or export a file.</p><button onClick={()=>{setManual(undefined);setOriginal(undefined);setDraft(null);setDraftSource('');load(defaultScenario)}}>Clear personal records</button></>}
+ {mode==='workspaces'&&<Workspaces current={current} load={restore} mark={(name,saved)=>{setWorkspace(name);if(saved)setSavedState(signature)}} forget={resetRecords}/>}
+ {mode==='privacy'&&<><p>Your financial records are processed in this browser. AidTrace does not require an account or upload your records to a server. Records disappear on refresh unless you explicitly save a workspace on this device or export a file.</p><button onClick={clearRecords}>Clear personal records</button></>}
  {mode==='manual'&&<ManualEntry initial={scenario==='My records'&&manual?resumeForm(manual,data,date):newForm(term,date)} apply={(d,f)=>{if(scenario==='My records'&&manual){const retained=data.entries.filter(e=>e.term!==manual.term.trim());d={...d,entries:[...retained,...d.entries],choices:{...Object.fromEntries(retained.filter(e=>Object.hasOwn(data.choices,e.id)).map(e=>[e.id,data.choices[e.id]])),...d.choices}}}setManual(f);setOriginal(d);load('My records',d);setTerm(f.term.trim());setDate(f.date)}}/>}
  {(mode==='report'||mode==='explain')&&<BillSummary r={r} term={term} date={date} source={current.synthetic?'Synthetic example':'User-provided records'} report={mode==='report'} open={open}/>}
  {mode==='match'&&record&&<MatchForm row={record} awards={r.rows} save={choice=>{setData({...data,choices:{...data.choices,[id]:choice}});highlightRow('awardId' in choice?choice.awardId:'');setNotice('Matching decision updated.');close()}}/>}

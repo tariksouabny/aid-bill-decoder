@@ -1,7 +1,8 @@
-import {it,expect} from 'vitest'
+import {beforeAll,it,expect} from 'vitest'
 import {decodeWorkspace,savedWorkspaces,writeWorkspaces,type Workspace} from '../src/data/workspace'
 import {example} from '../src/data/scenarios'
 import {reconcile} from '../src/engine/reconcile'
+beforeAll(()=>{const values=new Map<string,string>();Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>{values.set(key,value)},removeItem:(key:string)=>{values.delete(key)},clear:()=>values.clear(),key:(index:number)=>[...values.keys()][index]??null,get length(){return values.size}}})})
 function sample():Workspace{return {version:1,name:'My fall bill',term:'Fall 2026',date:'2026-09-15',synthetic:true,data:example('Full award letter')}}
 it('saves only on request, restores original decisions and clears the browser copy',()=>{
  const w=sample();w.data.choices.B3={method:'manual',awardId:'A1'}

@@ -1,13 +1,24 @@
-import {afterEach,beforeAll,expect,it} from 'vitest'
+import {afterEach,beforeAll,expect,it,vi} from 'vitest'
 import {act,cleanup,fireEvent,render,screen,within} from '@testing-library/react'
 import App from '../src/App'
 
 beforeAll(()=>{
+  const values=new Map<string,string>()
+  Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>{values.set(key,value)},removeItem:(key:string)=>{values.delete(key)},clear:()=>values.clear(),key:(index:number)=>[...values.keys()][index]??null,get length(){return values.size}}})
   HTMLDialogElement.prototype.showModal=function(){this.open=true}
   HTMLDialogElement.prototype.close=function(){this.open=false}
 })
-afterEach(cleanup)
+afterEach(()=>{cleanup();window.history.replaceState(null,'','/');window.localStorage?.clear()})
 const click=(name:string)=>fireEvent.click(screen.getByRole('button',{name}))
+it('opens a hash deep link and updates the active tab on hash changes',()=>{
+  window.location.hash='#awards'
+  const scroll=vi.fn()
+  Element.prototype.scrollIntoView=scroll
+  render(<App/>)
+  expect(screen.getByRole('link',{name:'Awards'}).getAttribute('aria-current')).toBe('location')
+  act(()=>{window.location.hash='#transactions';window.dispatchEvent(new HashChangeEvent('hashchange'))})
+  expect(screen.getByRole('link',{name:'Statement'}).getAttribute('aria-current')).toBe('location')
+})
 it('opens the full award letter with an exact bill balance and aid-type guidance',()=>{
   render(<App/>)
   expect((screen.getByLabelText('Try an example') as HTMLSelectElement).value).toBe('Full award letter')
@@ -24,6 +35,16 @@ it('opens the full award letter with an exact bill balance and aid-type guidance
   expect(screen.getByText('Paid as wages for hours worked. Not expected on your bill.')).toBeTruthy()
   click('Explain Direct Loan')
   expect(screen.getByText((_,element)=>element?.textContent==='Estimated bill credit: $2,750.00 gross − $29.06 fee = $2,720.94 net.')).toBeTruthy()
+})
+it('clears personal state, drafts and saved workspaces after confirmation',()=>{
+  window.localStorage.setItem('aidtrace.saved.v1','[]')
+  vi.spyOn(window,'confirm').mockImplementation(()=>true)
+  render(<App/>)
+  click('Browser only')
+  click('Clear personal records')
+  expect(window.localStorage.getItem('aidtrace.saved.v1')).toBeNull()
+  click('Enter my information')
+  expect((within(screen.getByRole('dialog')).getByLabelText('Academic term') as HTMLInputElement).value).toBe('')
 })
 it('does not show a projected balance before the term has any posted charges',()=>{
   render(<App/>)

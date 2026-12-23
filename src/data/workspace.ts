@@ -1,6 +1,6 @@
 import {sum,validDate,type AidType,type Dataset,type Award,type Entry,type Choice} from '../engine/model'
 export type Workspace={version:1;name:string;term:string;date:string;data:Dataset;synthetic:boolean}
-const key='aidtrace.saved.v1'
+export const WORKSPACE_STORAGE_KEY='aidtrace.saved.v1'
 function invalid():never{throw Error('Invalid or unsupported AidTrace workspace.')}
 function obj(v:unknown):Record<string,unknown>{if(!v||typeof v!=='object'||Array.isArray(v))return invalid();return v as Record<string,unknown>}
 function str(v:unknown,blank=false){if(typeof v!=='string'||v.length>1500||(!blank&&!v.trim()))return invalid();return v}
@@ -42,6 +42,6 @@ export function decodeWorkspace(text:string):Workspace {
  }
  return {version:1,name:str(w.name),term:str(w.term),date:date(w.date),synthetic:w.synthetic,data:{awards,entries,choices}}
 }
-export function savedWorkspaces(store:Storage):Workspace[]{const raw=store.getItem(key);return raw?list(JSON.parse(raw)).map(v=>decodeWorkspace(JSON.stringify(v))):[]}
-export function writeWorkspaces(store:Storage,items:Workspace[]){if(!items.length)store.removeItem(key);else store.setItem(key,JSON.stringify(items.map(x=>decodeWorkspace(JSON.stringify(x)))))}
+export function savedWorkspaces(store:Storage):Workspace[]{const raw=store.getItem(WORKSPACE_STORAGE_KEY);return raw?list(JSON.parse(raw)).map(v=>decodeWorkspace(JSON.stringify(v))):[]}
+export function writeWorkspaces(store:Storage,items:Workspace[]){if(!items.length)store.removeItem(WORKSPACE_STORAGE_KEY);else store.setItem(WORKSPACE_STORAGE_KEY,JSON.stringify(items.map(x=>decodeWorkspace(JSON.stringify(x)))))}
 
