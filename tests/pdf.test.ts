@@ -32,6 +32,10 @@ it('requires corrections on signed rows with no direction; excludes duplicate co
  expect(both[1].included).toBe(false);expect(confirmCandidates(both).entries[0].amount).toBe(42119)
  rows[0].amount='12.345';expect(()=>confirmCandidates(rows)).toThrow()
 })
+it('rejects truncated or password-protected PDF input with a readable error',async()=>{
+ const {readPdf}=await import('../src/data/readPdf')
+ await expect(readPdf(new File(['%PDF-1.4\ntruncated'], 'truncated.pdf',{type:'application/pdf'}),'statement')).rejects.toThrow()
+})
 it('recognizes whole-dollar charge columns and does not silently reverse a signed debit',()=>{
  const cells=(parts:string[])=>({page:1,cells:parts.map((text,i)=>({text,x:i*100,y:10}))})
  const rows=extractCandidates([cells(['Term: Fall 2026']),cells(['Date','Description','Charge','Credit']),cells(['2026-09-02','Meal plan','420','0.00']),cells(['2026-09-03','Tuition correction','($450.00)',''])],'billing.pdf','statement')

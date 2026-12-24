@@ -5,7 +5,7 @@ import {example} from '../src/data/scenarios'
 import {reconcile,inquiry,pendingMatchStakes} from '../src/engine/reconcile'
 import {explain,nextAction} from '../src/engine/guidance'
 import {manualDataset,newForm,resumeForm} from '../src/components/ManualEntry'
-import {importCsv} from '../src/data/import'
+import {CSV_MAX_BYTES,CSV_MAX_ROWS,importCsv} from '../src/data/import'
 import {type Dataset} from '../src/engine/model'
 const term='Fall 2026',day='2026-09-15'
 const run=(d:Dataset)=>reconcile(d,term,day)
@@ -58,6 +58,15 @@ it('starts a personal entry with a blank term and today as its local date',()=>{
  const local=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`
  expect(f.term).toBe('')
  expect(f.date).toBe(local)
+})
+it('rejects oversized and malformed CSV data while preserving HTML-like names as text',()=>{
+ const base='installment_id,award_id,award_name,total_award_amount,term,expected_amount,expected_date,aid_type,fee_percent\nI,A,<img src=x onerror=alert(1)> Grant,500,Fall 2026,500,,grant,\n'
+ const parsed=importCsv(base,'transaction_id,term,posting_date,description,type,amount,award_id\n')
+ expect(parsed.errors).toEqual([])
+ expect(parsed.data.awards[0].name).toBe('<img src=x onerror=alert(1)> Grant')
+ expect(importCsv('x'.repeat(CSV_MAX_BYTES+1),'')).toHaveProperty('errors')
+ expect(importCsv(Array.from({length:CSV_MAX_ROWS+1},()=>',,,,,,,,').join('\n'),'')).toHaveProperty('errors')
+ expect(importCsv(base,'transaction_id,term,posting_date,description,type,amount,award_id\nT,Fall 2026,not-a-date,Tuition,charge,12,A\n').errors.join(' ')).toContain('Invalid ISO date')
 })
 it('suppresses resolved inquiries and distinguishes an empty statement from a zero balance',()=>{
  const d=example('Fully posted'),r=run(d)

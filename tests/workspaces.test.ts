@@ -18,6 +18,11 @@ it('preserves an optional bill due date and accepts older workspaces',()=>{
  const older={...w};delete older.dueDate
  expect(decodeWorkspace(JSON.stringify(older)).dueDate).toBe('')
 })
+it('does not pollute object prototypes through workspace choice keys',()=>{
+ const w=sample();w.data.choices=JSON.parse('{"__proto__":{"method":"unrelated"}}')
+ expect(()=>decodeWorkspace(JSON.stringify(w))).toThrow()
+ expect(({} as Record<string,unknown>).polluted).toBeUndefined()
+})
 it('rejects invalid versions, duplicate IDs, unsafe money and orphan assignments',()=>{
  const w=sample();expect(()=>decodeWorkspace(JSON.stringify({...w,version:4}))).toThrow()
  w.data.choices.unknown={method:'unrelated'};expect(()=>decodeWorkspace(JSON.stringify(w))).toThrow()

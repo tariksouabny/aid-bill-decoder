@@ -33,6 +33,7 @@ export function decodeWorkspace(text:string):Workspace {
  sum([...entries.map(e=>e.amount),...awards.flatMap(a=>[a.total,...a.installments.map(i=>i.amount)])])
  const choices:Record<string,Choice>=Object.create(null)
  for(const [id,value] of Object.entries(obj(d.choices))){
+  if(['__proto__','prototype','constructor'].includes(id.toLowerCase()))return invalid()
   const c=obj(value),e=entries.find(e=>e.id===id);if(!e)return invalid()
   if(c.method==='unrelated'||c.method==='unresolved')choices[id]={method:c.method}
   else if(c.method==='manual'||c.method==='suggestion'){

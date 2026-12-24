@@ -6,6 +6,7 @@ export function Workspaces({current,load,mark,forget}:{current:Workspace;load:(w
  try{saved=savedWorkspaces(window.localStorage)}catch{available=false}
  function action(f:()=>void){try{f();refresh(n=>n+1)}catch(e){set(e instanceof Error?e.message:String(e))}}
  return <><p>Guest records are temporary. Saving keeps a copy in this browser on this device. Anyone using this browser profile may be able to open it. No account or cloud sync.</p>
+ <p className="shared-computer-warning" role="note">On a shared computer, saved workspaces remain in this browser profile and may be readable by another user of that profile.</p>
  <label>Workspace name<input value={name} maxLength={100} onChange={e=>setName(e.target.value)}/></label>
  <div className="actions"><button className="primary" disabled={!available||!name.trim()} onClick={()=>action(()=>{
  const w=decodeWorkspace(JSON.stringify({...current,name:name.trim()})),items=savedWorkspaces(window.localStorage)

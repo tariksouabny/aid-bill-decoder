@@ -2,7 +2,7 @@ import {useEffect,useRef,useState,type ReactNode} from 'react'
 import {X,Copy,RefreshCw,Upload} from 'lucide-react'
 import {refOf,displayDate,editEntry,parseMoney,sum,usd,validDate,type Dataset,type Entry,type Choice} from '../engine/model'
 import {decisionLabel,inquiry,type Result} from '../engine/reconcile'
-import {importCsv} from '../data/import'
+import {CSV_MAX_BYTES,CSV_MAX_ROWS,importCsv} from '../data/import'
 
 export function Dialog({title,children,close}:{title:string;children:ReactNode;close:()=>void}){
  const ref=useRef<HTMLDialogElement>(null)
@@ -77,7 +77,9 @@ export function ImportForm({apply}:{apply:(d:Dataset,term:string,date:string)=>v
    const selected=++revision.current
    setPreview(undefined);setError('')
    try {
-     const files=await Promise.all([awards.text(),statement.text()])
+     if(awards.size>CSV_MAX_BYTES||statement.size>CSV_MAX_BYTES)throw Error('Each CSV must be 2 MB or smaller.')
+   const files=await Promise.all([awards.text(),statement.text()])
+   if(files.some(text=>text.split(/\r?\n/).length>CSV_MAX_ROWS))throw Error('Each CSV is limited to 10,000 rows.')
      if(selected===revision.current){
        const parsed=importCsv(files[0],files[1]);setPreview(parsed)
        chooseTerm(parsed.data.awards.flatMap(a=>a.installments)[0]?.term??parsed.data.entries[0]?.term??'')

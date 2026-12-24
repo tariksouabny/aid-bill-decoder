@@ -1,8 +1,11 @@
 import Papa from 'papaparse'
 import {parseMoney,sum,validDate,type AidType,type Award,type Dataset,type Entry} from '../engine/model'
 const awardFields='installment_id award_id award_name total_award_amount term expected_amount expected_date'.split(' ')
-const aidTypes:AidType[]=['grant','scholarship','loan','work-study','other']
 const entryFields='transaction_id term posting_date description type amount award_id'.split(' ')
+const aidTypes:AidType[]=['grant','scholarship','loan','work-study','other']
+export const CSV_MAX_BYTES=2_000_000
+export const CSV_MAX_ROWS=10_000
+const dangerousKey=(value:string)=>['__proto__','prototype','constructor'].includes(value.toLowerCase())
 function read(csv:string,fields:string[],consume:(row:Record<string,string>)=>void,errors:string[],label:string) {
   const parsed=Papa.parse<Record<string,string>>(csv,{header:true,skipEmptyLines:'greedy',transformHeader:h=>h.trim(),transform:v=>v.trim()})
   const missing=fields.filter(f=>!parsed.meta.fields?.includes(f))
@@ -20,9 +23,12 @@ function feePercent(s:string) {
   return value
 }
 export function importCsv(awardCsv:string,entryCsv:string) {
+ if(awardCsv.length>CSV_MAX_BYTES||entryCsv.length>CSV_MAX_BYTES)return {data:{awards:[],entries:[],choices:{}},errors:['CSV exceeds the 2 MB file limit.']}
+ if(awardCsv.split(/\r?\n/).length>CSV_MAX_ROWS||entryCsv.split(/\r?\n/).length>CSV_MAX_ROWS)return {data:{awards:[],entries:[],choices:{}},errors:['CSV exceeds the 10,000 row limit.']}
   const errors:string[]=[], awards=new Map<string,Award>(),entries:Entry[]=[],ids=new Set<string>()
   read(awardCsv,awardFields,r=>{
     const id=required(r.award_id,'award_id'),name=required(r.award_name,'award_name'),total=parseMoney(r.total_award_amount)
+    if(dangerousKey(id)||id.length>150||name.length>1500)throw Error('Award ID or name contains an unsupported value.')
     const aidType=(r.aid_type||'grant').toLowerCase() as AidType
     if(!aidTypes.includes(aidType))throw Error('Unknown aid type. Use grant, scholarship, loan, work-study or other.')
     const fee=r.fee_percent?feePercent(r.fee_percent):undefined
@@ -37,7 +43,8 @@ export function importCsv(awardCsv:string,entryCsv:string) {
   },errors,'Awards')
   ids.clear()
   read(entryCsv,entryFields,r=>{
-    unique(required(r.transaction_id,'transaction_id'),ids)
+    const transactionId=required(r.transaction_id,'transaction_id');if(dangerousKey(transactionId)||transactionId.length>150)throw Error('Transaction ID contains an unsupported value.')
+    unique(transactionId,ids)
     if(r.type!=='charge' && r.type!=='credit')throw Error('Type must be charge or credit.')
     const amount=parseMoney(r.amount)
     if(!amount)throw Error('Amount must be positive.')
