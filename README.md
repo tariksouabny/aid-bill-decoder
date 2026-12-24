@@ -1,74 +1,96 @@
 # AidTrace
 
-[Open the live demo](https://tariksouabny.github.io/aid-bill-decoder/)
+A student sees a college bill for **$2,679.06** but cannot tell why the award letter and statement do not match. AidTrace explains the gap: what was posted, what is still expected, what needs review, and what to ask the billing office.
 
-AidTrace compares a college award letter with statement activity so you can see what the bill says, what aid is still expected, and what to ask next. It is a browser-only tool: no account, backend or connection to a university.
+[Open the live demo](https://tariksouabny.github.io/aid-bill-decoder/)  ·  [Threat model](SECURITY.md)
 
-## Start with the full award letter
+## 30-second demo
 
-The synthetic Fall 2026 example is dated September 15. It shows $11,400 in tuition and $8,720.94 in posted credits, leaving **$2,679.06 owed**. A $1,200 Access Grant credit is not matched yet. Review the suggested match to see that the fall grant allocation is $1,500, not the $3,000 annual amount. If confirmed, $300 remains expected and the estimated bill balance becomes **$2,379.06**.
+1. Open the fictional Fall 2026 example.
+2. The statement shows $11,400.00 in tuition and $8,720.94 in posted credits.
+3. Review the unmatched $1,200.00 Access Grant credit. Its fall allocation is $1,500.00, not $3,000.00 annually.
+4. Confirm the match. The app shows $300.00 still expected and a conditional balance of $2,379.06.
+5. Optionally set a bill due date, explain the reconciliation, or draft a question for the billing office.
 
-The example also includes a $2,750 loan installment with a $29.06 fee, for an estimated $2,720.94 bill credit. Work-study is shown separately because it is paid as wages and is not expected on the bill. Other synthetic examples cover partial and full posting, reversals, ambiguous names, upcoming aid, and split credits.
+The synthetic demo is dated September 15. It also includes a $2,750.00 loan installment with a $29.06 fee, estimated as a $2,720.94 bill credit. Work-study is shown separately because it is wages, not a bill credit.
 
-## Try the PDF workflow
+![Desktop overview of AidTrace](docs/screenshots/overview-desktop.png)
 
-Open **Import PDFs → Try sample PDFs**. The browser reads the actual [award letter](public/samples/award-letter.pdf) and [billing statement](public/samples/billing-statement.pdf). Expand a candidate to compare its fields with the source text and page number. Correct amounts, classifications or allocations, exclude duplicates, or add a missing row. Nothing replaces the active bill until you confirm.
+## Try it with PDFs or your own records
 
-You can supply either document or both. Text-based PDFs are limited to 12 MB and 30 pages each. PDF.js reconstructs rows from text positions; it does not perform OCR or guarantee recognition of a school's layout. No raw PDFs are saved. Unknown directions, dates and term allocations require review. Regenerate the fictional samples with `node scripts/sample-documents.mjs`.
+Open **Import PDFs → Try sample PDFs**. The app reads the bundled [award letter](public/samples/award-letter.pdf) and [billing statement](public/samples/billing-statement.pdf), then asks you to review each extracted row before records change.
 
-**Take a tour** walks through the current workspace without replacing its records. **Workspaces** lets you explicitly save a named copy on this device, rename or delete it, or export and restore a versioned JSON file.
+You can instead choose **Enter my information** or import CSV templates:
+
+- [Awards CSV](public/samples/awards.csv)
+- [Statement CSV](public/samples/statement.csv)
+
+PDF.js handles selectable-text PDFs only. It does not perform OCR. Uploaded PDFs are limited to 12 MB and 30 pages each. CSV files are limited to 2 MB and 10,000 rows. No raw documents or user accounts are sent to a server.
+
+![Mobile award cards](docs/screenshots/awards-mobile.png)
+
+## What it shows
+
+- A statement balance calculated from posted charges and credits.
+- Aid expected this term, aid already posted, and aid still outstanding.
+- Conditional balances that appear only after matches and allocations are resolved.
+- Owed today, aid expected but not posted, estimated balance if aid posts, and optional due-date countdown.
+- A patterned text label for unmatched credits so the chart does not rely on color alone.
+
+It is not an official bill or financial aid determination. Confirm reversals, due dates, late-fee policies, holds, and disbursement timing with the billing office.
+
+## Privacy
+
+AidTrace processes records in the browser. It has no backend, account, analytics, automatic email, or university connection.
+
+By default, records and drafts remain in memory. **Save on this device** explicitly writes a workspace to browser `localStorage`. Saved workspaces are **unencrypted** and may be readable by anyone using that browser profile. Exported JSON is a plain financial document. Use **Browser only → Clear personal records** to reset personal state and remove saved workspaces.
+
+The production CSP is a meta-tag policy because GitHub Pages cannot set response headers. The threat model and limits are documented in [SECURITY.md](SECURITY.md).
 
 ## Run locally
 
-Use Node.js 22.12+ and npm. From the repository root:
+Use Node.js 22.12+ and npm:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Run the checks before submitting a change:
+Run the local verification suite:
 
 ```sh
 npm test
 npm run typecheck
 npm run lint
 npm run build
+npm audit
+npm audit --omit=dev
 ```
 
-Every push to `main` runs the tests and deploys the static site to [GitHub Pages](https://tariksouabny.github.io/aid-bill-decoder/). No environment variables or server functions are required.
+GitHub Pages deploys static output from `main`. No environment variables or server functions are required.
 
-## Use your own bill
-
-Choose **Enter my information**, set your term and date, then enter charges, awards and posted transactions. A combined tuition-and-fees charge is fine. Enter a term allocation only when you know it; the equal split requires an explicit selection. For loans, use either the fee amount or a known net disbursement. Mark personal or family payments as payments rather than aid. Review the records and choose **Analyze my bill**. Closing the wizard leaves the active records unchanged.
-
-**Explain my bill** traces the annual package to the selected term and the bill to posted transactions. **Export report** opens a preview; use **Print / Save as PDF** to keep a local copy. Review unusual assignments before confirming them. If an award is overfunded, its excess does not reduce another award's outstanding aid.
-
-## Import your records
-
-Download [awards.csv](public/samples/awards.csv) and [statement.csv](public/samples/statement.csv) as templates. Choose **Import data → Preview import** to validate both files before replacing the current records. Choose the term and as-of date in the preview. The date initially uses the latest statement posting. Imports run only in this browser.
+## Import formats
 
 | File | Required columns | Optional columns |
 | --- | --- | --- |
-| Awards | installment_id, award_id, award_name, total_award_amount, term, expected_amount, expected_date | aid_type, fee_percent |
-| Statement | transaction_id, term, posting_date, description, type, amount, award_id | — |
+| Awards | `installment_id`, `award_id`, `award_name`, `total_award_amount`, `term`, `expected_amount`, `expected_date` | `aid_type`, `fee_percent` |
+| Statement | `transaction_id`, `term`, `posting_date`, `description`, `type`, `amount`, `award_id` | — |
 
-Award types are `grant`, `scholarship`, `loan`, `other`, and `work-study`. Older award files without `aid_type` continue to import as grants. Loan `fee_percent` accepts up to three decimal places from 0 to 100 and applies only to loans. The estimated fee is rounded down to the cent; a loan's estimated bill credit is its installment less that fee. Work-study is excluded from expected bill credits, remaining aid, projections, and questions.
-
-Use ISO dates and positive dollar amounts with at most two decimal places. Quote fields containing commas. Statement `type` is `charge` or `credit`; the statement award ID and expected date may be blank. Repeat consistent award details for each installment. If only an annual award is known, leave its installment fields blank rather than inventing a split.
+Use ISO dates and positive dollar amounts with at most two decimal places. Quote fields containing commas. Award types are `grant`, `scholarship`, `loan`, `work-study`, and `other`. Loan fee percentages accept up to three decimal places from 0 to 100.
 
 ## How it works
 
-- [Financial model](src/engine/): safe integer-cent arithmetic, matching, fee estimates, posted status, projections, and question drafts.
-- [Data](src/data/): synthetic examples and CSV validation.
-- [Dashboard](src/App.tsx) and [components](src/components/): React views, balance chart, and native dialogs.
-- [Tests](tests/): financial invariants, imports, and user workflows.
-- See [how estimates work](docs/how-estimates-work.md) for matching rules, reversals, and projection limits.
+- [Financial model](src/engine/): integer-cent arithmetic, matching, fee estimates, statuses, projections, and question drafts.
+- [Data](src/data/): scenarios, CSV validation, workspace decoding, and PDF extraction.
+- [Dashboard](src/App.tsx) and [components](src/components/): React views, chart, menus, dialogs, and tours.
+- [Tests](tests/): financial invariants, imports, security inputs, and UI workflows.
+- [Estimate methodology](docs/how-estimates-work.md): matching, reversals, allocations, and projection limits.
+- [Demo video script](docs/demo-video-script.md): a sub-two-minute walkthrough centered on the $2,679.06 bill.
 
-## Privacy and limits
+## Limits
 
-By default records and drafts stay in browser memory. Only **Save on this device** writes a workspace to browser local storage. A saved workspace may be readable by anyone using that browser profile. Exported JSON is a plain financial document; keep it private. There is no account, backend, automatic email, or connection to a university. Imports support CSV and selectable-text PDFs, not scans or password-protected documents. Name suggestions are not policy guidance and must be confirmed by the user. An unresolved entry or award conflict withholds the overall projection until reviewed. Use **Browser only → Clear personal records** to return to synthetic data. Use **Workspaces → Clear all local records** to remove saved copies too. Printed or downloaded files are independent. There is no configured account provider and no cloud synchronization.
+AidTrace supports selectable-text PDFs, not scans or password-protected documents. It does not OCR, retrieve records from a school, establish whether aid will post, or determine late-fee or hold policy. Matching suggestions are ranking rules and must be reviewed. Unknown allocations and unresolved entries intentionally prevent a numerical projection.
 
-This tool is for informational purposes only. It is not an official university bill or financial aid determination. All included records are synthetic.
+## AI assistance
 
-ChatGPT and Claude assisted with early brainstorming and product planning. Codex and GitHub Copilot assisted with software implementation.
+Early brainstorming used ChatGPT and Claude. Software implementation and test work used Codex and GitHub Copilot. Automated output was reviewed and corrected by the project author; it has not been represented as independently generated domain or legal advice.
